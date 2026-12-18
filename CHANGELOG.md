@@ -2,6 +2,19 @@
 
 All notable technical changes to the NoEscape Anti-Cheat system are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **Standalone auto-init enforced on a single signal (`auto_init.cpp`, `auto_init_config.hpp`):** without `NOESCAPE_PANEL_URL`, `LD_PRELOAD` / `DllMain` auto-init used the Testing profile, which disables multi-signal corroboration while enforcing bans and process exit, so one client-side heuristic (e.g. a single `FATAL_BAN` signature match) could close the game. Both platforms now share `StandaloneAutoInitConfig()`, which keeps local enforcement but requires corroboration.
+- **Machine-specific paths removed (`engine.cpp`, `prism_minecraft_wrapper.sh`):** the ban screen launcher no longer probes `/home/COSMOS/...`. `AntiCheatEngine::BanUiCandidatePaths()` looks next to the NoEscape module (where the build copies `noescape_ban_ui`) and in its `../tools/` sibling. Under Wine, the resolved script is converted to its Unix path (`wine_get_unix_file_name`) instead of a hard-coded one. The Prism Launcher wrapper derives its paths from its own location (overridable with `NOESCAPE_LIB` / `NOESCAPE_BAN_UI_PATH`) and warns when the library is missing.
+- **Windows ban screen path quoting (`engine.cpp`):** the argument sanitizer replaced `\` with `'`, corrupting every absolute Windows path passed to `python.exe`. Script paths now keep their separators (normalised to `/`).
+- **`NOESCAPE_BUILD_TESTS` (`CMakeLists.txt`):** the flag passed by CI and the test scripts now exists (default `ON`) and gates the test target.
+- **Single version source (`version.hpp`):** CMake's project version (was `7.0.0`), `clientBuildVersion` / panel client build version (were `7.0.13`) and `detection_version` (was `7.0.14`) now all derive from `include/noescape/core/version.hpp` (`7.0.14`).
+- **Documentation:** test counts corrected to the real figures (199 on Linux, 182 in the Windows build).
+
+### Added
+- Tests: `Engine.BanUiCandidatesFollowModuleLocation`, `Engine.StandaloneEnforcementRequiresCorroboration`, `SDK.StandaloneAutoInitConfigRequiresCorroboration`, `SDK.VersionStringsShareSingleSource`.
+
 ## [Release 1.6.0] — 2026-11-08 (Cross-Platform Live Verification & Evasion Hardening Release)
 
 ### Added & Remediated
@@ -30,7 +43,7 @@ All notable technical changes to the NoEscape Anti-Cheat system are documented i
 - **Test Automation & GitHub Actions CI Matrix:**
   - Added `scripts/test_all.sh`, `scripts/test_linux.sh`, and `scripts/test_windows.sh`.
   - Added `.github/workflows/ci.yml` supporting Ubuntu (GCC, Clang) and Windows (MSVC 2022).
-  - Achieved 178 / 178 tests (100% pass rate) on both Linux and Windows.
+  - Test suite: 195 tests on Linux and 178 in the Windows build (Linux-only tests are compiled out).
 
 ## [Release 1.5.1 / Next-Gen Ring-3 SOTA Modernization] — 2026-11-08
 

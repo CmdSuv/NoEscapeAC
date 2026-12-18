@@ -4,6 +4,7 @@
 #include <vector>
 #include <cstdint>
 #include <chrono>
+#include "noescape/core/version.hpp"
 
 namespace noescape::core {
 
@@ -154,7 +155,7 @@ struct DetectionEvent {
     std::string match_id{"default_match"};
     std::string root_cause_id{};
     uint64_t expiration_timestamp{0};
-    std::string detection_version{"7.0.14"};
+    std::string detection_version{NOESCAPE_VERSION_STRING};
     std::vector<uint64_t> related_event_ids{};
 
     static uint64_t NowMonotonicMs() {
@@ -341,7 +342,7 @@ struct EngineConfig {
     // Optional asymmetric server verification key (Ed25519 / P-256 / public verification key).
     std::string serverPublicKey{""};
     std::string keyId{"default-v1"};
-    std::string clientBuildVersion{"7.0.13"};
+    std::string clientBuildVersion{NOESCAPE_VERSION_STRING};
     // Host embeds a JIT (LuaJIT, V8/CEF, Mono, ...): anonymous executable memory is expected.
     bool hostUsesJit{false};
     std::string blackboxDumpDirectory{""};

@@ -90,6 +90,11 @@ public:
     void SetBanCallback(BanCallback cb) { std::lock_guard<std::mutex> l(history_mutex_); ban_callback_ = std::move(cb); }
     void SetViolationCallback(ViolationCallback cb) { std::lock_guard<std::mutex> l(history_mutex_); violation_callback_ = std::move(cb); }
 
+    // Ordered locations probed for the ban-screen helper: `configured` (EngineConfig::banUiExecutable
+    // or NOESCAPE_BAN_UI_PATH) first, then the directory of the module NoEscape is linked into (shared
+    // library or host executable) and that directory's ../tools sibling, then the working directory.
+    static std::vector<std::string> BanUiCandidatePaths(const std::string& configured);
+
     // Thread-safe reset of the aim analyzer history (respawn / teleport)
     void ResetInput();
     const EngineConfig& GetConfig() const { return config_; }

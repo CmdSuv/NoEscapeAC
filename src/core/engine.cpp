@@ -27,6 +27,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <dlfcn.h>
+#include <climits>
 #endif
 
 #if !defined(_WIN32)
@@ -45,7 +47,99 @@ uint64_t GetSteadyNowMs() {
     );
 }
 
+// Directory of the module this code is linked into (libnoescape.so / noescape.dll, or the host
+// executable for static builds), so helper files shipped next to NoEscape are found wherever the
+// deployment lives instead of at a fixed path.
+std::string OwnModuleDirectory() {
+#if defined(_WIN32)
+    HMODULE self = nullptr;
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCSTR>(&OwnModuleDirectory), &self)) {
+        return {};
+    }
+    char buf[MAX_PATH]{};
+    const DWORD n = GetModuleFileNameA(self, buf, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return {};
+    const std::string path(buf, n);
+    const size_t sep = path.find_last_of("\\/");
+    return sep == std::string::npos ? std::string{} : path.substr(0, sep);
+#else
+    Dl_info info{};
+    if (dladdr(reinterpret_cast<void*>(&OwnModuleDirectory), &info) == 0 || !info.dli_fname || !*info.dli_fname) {
+        return {};
+    }
+    char resolved[PATH_MAX];
+    std::string path;
+    if (std::strchr(info.dli_fname, '/') && realpath(info.dli_fname, resolved)) {
+        path = resolved;
+    } else {
+        // Statically linked into a program started through PATH: dladdr reports a bare argv[0]
+        const ssize_t n = readlink("/proc/self/exe", resolved, sizeof(resolved) - 1);
+        if (n <= 0) return {};
+        resolved[n] = '\0';
+        path = resolved;
+    }
+    const size_t sep = path.rfind('/');
+    return sep == std::string::npos ? std::string{} : path.substr(0, sep);
+#endif
+}
+
+#if defined(_WIN32)
+// Under Wine the ban screen runs on the host's native python3, which needs the script's Unix path.
+std::string WineUnixPath(const std::string& winPath) {
+    using WineGetUnixFileName = char* (CDECL*)(LPCWSTR);
+    HMODULE k32 = GetModuleHandleA("kernel32.dll");
+    FARPROC proc = k32 ? GetProcAddress(k32, "wine_get_unix_file_name") : nullptr;
+    if (proc) {
+        const int wlen = MultiByteToWideChar(CP_ACP, 0, winPath.c_str(), -1, nullptr, 0);
+        if (wlen > 0) {
+            std::wstring wide(static_cast<size_t>(wlen), L'\0');
+            MultiByteToWideChar(CP_ACP, 0, winPath.c_str(), -1, wide.data(), wlen);
+            auto toUnix = reinterpret_cast<WineGetUnixFileName>(reinterpret_cast<void*>(proc));
+            if (char* unixPath = toUnix(wide.c_str())) {
+                std::string out(unixPath);
+                HeapFree(GetProcessHeap(), 0, unixPath);
+                return out;
+            }
+        }
+    }
+    // Wine's default drive mapping: Z:\ is the Unix root
+    std::string out = winPath;
+    if (out.size() >= 2 && (out[0] == 'Z' || out[0] == 'z') && out[1] == ':') out.erase(0, 2);
+    for (char& c : out) {
+        if (c == '\\') c = '/';
+    }
+    return out;
+}
+#endif
+
 } // namespace
+
+std::vector<std::string> AntiCheatEngine::BanUiCandidatePaths(const std::string& configured) {
+#if defined(_WIN32)
+    const std::string sep = "\\";
+#else
+    const std::string sep = "/";
+#endif
+    std::vector<std::string> paths;
+    if (!configured.empty()) paths.push_back(configured);
+
+    const std::string moduleDir = OwnModuleDirectory();
+    if (!moduleDir.empty()) {
+        // Build tree / install dir: CMake copies the helper next to the libraries as `noescape_ban_ui`
+        paths.push_back(moduleDir + sep + "noescape_ban_ui");
+        paths.push_back(moduleDir + sep + "noescape_ban_ui.py");
+        // Build directory inside the source tree (<repo>/build): the helper lives in <repo>/tools
+        paths.push_back(moduleDir + sep + ".." + sep + "tools" + sep + "noescape_ban_ui.py");
+    }
+
+    paths.push_back("." + sep + "noescape_ban_ui");
+    paths.push_back("." + sep + "tools" + sep + "noescape_ban_ui.py");
+#if defined(_WIN32)
+    paths.push_back("C:\\NoEscapeAC\\noescape_ban_ui.py");
+#endif
+    return paths;
+}
 
 AntiCheatEngine::AntiCheatEngine(EngineConfig config)
     : config_(std::move(config)),
@@ -563,16 +657,8 @@ void AntiCheatEngine::SpawnBanScreen(const std::string& reason,
         }
     }
 
-    std::vector<std::string> candidatePaths;
-    if (!uiPath.empty()) candidatePaths.push_back(uiPath);
-    candidatePaths.push_back("./noescape_ban_ui");
-    candidatePaths.push_back("./tools/noescape_ban_ui.py");
-    candidatePaths.push_back("C:\\NoEscapeAC\\noescape_ban_ui.py");
-    candidatePaths.push_back("Z:\\home\\COSMOS\\NoEscapeAC\\tools\\noescape_ban_ui.py");
-    candidatePaths.push_back("/home/COSMOS/NoEscapeAC/tools/noescape_ban_ui.py");
-
     std::string resolvedPath;
-    for (const auto& cp : candidatePaths) {
+    for (const auto& cp : BanUiCandidatePaths(uiPath)) {
 #if defined(_WIN32)
         DWORD attr = GetFileAttributesA(cp.c_str());
         if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
@@ -603,19 +689,25 @@ void AntiCheatEngine::SpawnBanScreen(const std::string& reason,
         for (char& c : v) if (c == '"' || c == '\\' || c == '%' || c < 0x20) c = '\'';
         return v;
     };
+    // Paths keep their separators: Windows accepts '/', so '\' is normalised instead of replaced
+    auto sanitizePath = [&sanitize](std::string v) {
+        for (char& c : v) if (c == '\\') c = '/';
+        return sanitize(std::move(v));
+    };
 
     HMODULE ntdll = GetModuleHandleA("ntdll.dll");
     bool isWine = (ntdll && GetProcAddress(ntdll, "wine_get_version") != nullptr);
 
     std::string cmd;
     if (isWine) {
-        cmd = "start.exe /unix /usr/bin/python3 /home/COSMOS/NoEscapeAC/tools/noescape_ban_ui.py --hwid \"" + sanitize(hwid) +
+        cmd = "start.exe /unix /usr/bin/python3 \"" + sanitizePath(WineUnixPath(resolvedPath)) +
+              "\" --hwid \"" + sanitize(hwid) +
               "\" --score " + scoreStr +
               " --reason \"" + sanitize(reason) +
               "\" --component \"" + sanitize(compStr) +
               "\" --type \"" + sanitize(typeStr) + "\"";
     } else {
-        cmd = "python.exe \"" + sanitize(resolvedPath) + "\" --hwid \"" + sanitize(hwid) +
+        cmd = "python.exe \"" + sanitizePath(resolvedPath) + "\" --hwid \"" + sanitize(hwid) +
               "\" --score " + scoreStr +
               " --reason \"" + sanitize(reason) +
               "\" --component \"" + sanitize(compStr) +

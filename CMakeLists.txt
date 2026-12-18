@@ -1,11 +1,26 @@
 cmake_minimum_required(VERSION 3.20)
-project(NoEscapeAC VERSION 7.0.0 LANGUAGES CXX)
+# The engine version lives in include/noescape/core/version.hpp (single source of truth)
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/include/noescape/core/version.hpp" _noescape_version_lines
+     REGEX "^#define NOESCAPE_VERSION_(MAJOR|MINOR|PATCH) +[0-9]+")
+foreach(_line IN LISTS _noescape_version_lines)
+    if(_line MATCHES "^#define NOESCAPE_VERSION_(MAJOR|MINOR|PATCH) +([0-9]+)")
+        set(_noescape_version_${CMAKE_MATCH_1} ${CMAKE_MATCH_2})
+    endif()
+endforeach()
+if(NOT DEFINED _noescape_version_MAJOR OR NOT DEFINED _noescape_version_MINOR OR NOT DEFINED _noescape_version_PATCH)
+    message(FATAL_ERROR "Could not read the engine version from include/noescape/core/version.hpp")
+endif()
+
+project(NoEscapeAC
+        VERSION ${_noescape_version_MAJOR}.${_noescape_version_MINOR}.${_noescape_version_PATCH}
+        LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(NOESCAPE_WERROR "Treat warnings as errors (CI only; breaks on newer toolchains)" OFF)
+option(NOESCAPE_BUILD_TESTS "Build the noescape_tests unit test suite" ON)
 # Optimization & Compiler Flags
 if(WIN32)
     add_compile_definitions(_WIN32_WINNT=0x0A00 WINVER=0x0A00)
@@ -123,7 +138,7 @@ if(NOT MSVC)
     target_link_libraries(dummy_game PRIVATE pthread)
 endif()
 
-# Vanguard Ban UI Helper executable
+# Ban screen UI helper, copied next to the libraries so the engine finds it beside its own module
 add_custom_target(noescape_ban_ui ALL
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/tools/noescape_ban_ui.py ${CMAKE_CURRENT_BINARY_DIR}/noescape_ban_ui
     COMMENT "Installing ban UI helper into build tree"
@@ -134,33 +149,35 @@ if(NOT WIN32)
 endif()
 
 # Comprehensive Unit Test Suite
-set(TEST_SOURCES
-    tests/test_main.cpp
-    tests/test_crypto.cpp
-    tests/test_obfuscation.cpp
-    tests/test_simd_scanner.cpp
-    tests/test_kinematics.cpp
-    tests/test_memory.cpp
-    tests/test_forensics.cpp
-    tests/test_dma.cpp
-    tests/test_timing.cpp
-    tests/test_thread_pool.cpp
-    tests/test_engine.cpp
-    tests/test_overlay.cpp
-    tests/test_sdk.cpp
-    tests/test_blackbox.cpp
-    tests/test_audit_remediation.cpp
-    tests/test_signatures.cpp
-    tests/test_regressions.cpp
-    tests/test_server_and_correlation.cpp
-    tests/test_audit_v2_reengineering.cpp
-    tests/test_remediation_v1_4.cpp
-    tests/test_audit_hardening_v1_5.cpp
-)
+if(NOESCAPE_BUILD_TESTS)
+    set(TEST_SOURCES
+        tests/test_main.cpp
+        tests/test_crypto.cpp
+        tests/test_obfuscation.cpp
+        tests/test_simd_scanner.cpp
+        tests/test_kinematics.cpp
+        tests/test_memory.cpp
+        tests/test_forensics.cpp
+        tests/test_dma.cpp
+        tests/test_timing.cpp
+        tests/test_thread_pool.cpp
+        tests/test_engine.cpp
+        tests/test_overlay.cpp
+        tests/test_sdk.cpp
+        tests/test_blackbox.cpp
+        tests/test_audit_remediation.cpp
+        tests/test_signatures.cpp
+        tests/test_regressions.cpp
+        tests/test_server_and_correlation.cpp
+        tests/test_audit_v2_reengineering.cpp
+        tests/test_remediation_v1_4.cpp
+        tests/test_audit_hardening_v1_5.cpp
+    )
 
-add_executable(noescape_tests ${TEST_SOURCES})
-target_link_libraries(noescape_tests PRIVATE noescape_core)
-target_compile_definitions(noescape_tests PRIVATE NOESCAPE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    add_executable(noescape_tests ${TEST_SOURCES})
+    target_link_libraries(noescape_tests PRIVATE noescape_core)
+    target_compile_definitions(noescape_tests PRIVATE NOESCAPE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
-enable_testing()
-add_test(NAME UnifiedNoEscapeTests COMMAND noescape_tests)
+    enable_testing()
+    add_test(NAME UnifiedNoEscapeTests COMMAND noescape_tests)
+endif()

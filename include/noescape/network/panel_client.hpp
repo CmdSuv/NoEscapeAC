@@ -126,7 +126,7 @@ private:
     std::string hwid_;
     std::string server_public_key_;
     std::string key_id_{"default-v1"};
-    std::string client_build_version_{"7.0.13"};
+    std::string client_build_version_{NOESCAPE_VERSION_STRING};
     std::string client_ephemeral_priv_hex_;
     std::string client_ephemeral_pub_hex_;
 

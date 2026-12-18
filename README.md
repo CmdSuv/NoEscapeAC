@@ -92,10 +92,10 @@ cmake --build build -j$(nproc)
 # Run Full Cross-Platform Validation (Linux Native + Windows PE under Wine)
 ./scripts/test_all.sh
 
-# Run Linux Native Test Suite (178 test cases across all subsystems)
+# Run Linux Native Test Suite (199 test cases across all subsystems)
 ./scripts/test_linux.sh
 
-# Run Windows PE Test Suite via MinGW-w64 + Wine (178 test cases)
+# Run Windows PE Test Suite via MinGW-w64 + Wine (182 test cases; Linux-only tests are compiled out)
 ./scripts/test_windows.sh
 
 # Run Interactive Subsystem Demo
@@ -114,7 +114,7 @@ cmake --build build -j$(nproc)
 - [FALSE_POSITIVE_STRATEGY.md](FALSE_POSITIVE_STRATEGY.md) — Heuristic dampening, confidence tiers, whitelisting, and dispute workflow.
 - [PERFORMANCE_BENCHMARKS.md](PERFORMANCE_BENCHMARKS.md) — AVX2 SIMD throughput (>20 GB/s), VMA page walks, and frame-time impact.
 - [PLATFORM_COMPATIBILITY.md](PLATFORM_COMPATIBILITY.md) — Windows x64, Linux x86_64, and Proton/Wine execution parity.
-- [TEST_STRATEGY.md](TEST_STRATEGY.md) — Unit test suite structure (178 tests), mock injection harnesses, and cross-platform runners.
+- [TEST_STRATEGY.md](TEST_STRATEGY.md) — Unit test suite structure (199 tests on Linux, 182 on Windows), mock injection harnesses, and cross-platform runners.
 - [PRIVACY_AND_DATA_POLICY.md](PRIVACY_AND_DATA_POLICY.md) — Zero PII collection policy, one-way HWID hashing, and encrypted blackbox dumps.
 - [CHANGELOG.md](CHANGELOG.md) — Full release history from v1.0 through v1.6.
 - [CURRENT_PROJECT_STATE.md](CURRENT_PROJECT_STATE.md) — Active project state, build verification, and deployment handoff.
@@ -159,7 +159,10 @@ Enable heartbeats (`enable_heartbeat = true` / `NOESCAPE_ENABLE_HEARTBEAT=1`). E
 - `NoEscape_Tick()` works without `NoEscape_Start()`; it runs a full synchronous audit on the calling thread (do not call it every frame).
 - Weakening environment overrides (`NOESCAPE_ENFORCE_BAN=0`, `NOESCAPE_BAN_THRESHOLD`, …) are honoured only when `NOESCAPE_TEST_MODE=1`.
 - `bool` fields in `NoEscapeConfig` are 1 byte: use `[MarshalAs(UnmanagedType.U1)]` in C# P/Invoke.
-- Build with `-DNOESCAPE_WERROR=ON` in CI to treat warnings as errors.
+- Build with `-DNOESCAPE_WERROR=ON` in CI to treat warnings as errors; `-DNOESCAPE_BUILD_TESTS=OFF` skips the test suite (e.g. when embedding with `add_subdirectory`).
+- **Auto-init without a panel** (`LD_PRELOAD`, `DllMain`, `-agentpath`, e.g. `tools/prism_minecraft_wrapper.sh`): when `NOESCAPE_PANEL_URL` is unset, the library enforces locally (ban screen + process exit) but still requires multi-signal corroboration, so a single client-side signal is only reported.
+- The ban screen helper is looked up at `ban_ui_path` / `NOESCAPE_BAN_UI_PATH`, then next to the NoEscape module (the build copies it there as `noescape_ban_ui`) and in that directory's `../tools/`, then in the working directory.
+- The engine version is defined once in `include/noescape/core/version.hpp`; CMake and all version strings derive from it.
 
 ---
 
@@ -194,7 +197,7 @@ NoEscapeAC/
 ├── cmake/                    # MinGW-w64 toolchain configuration
 ├── scripts/                  # Automated cross-platform test runners (test_all, test_linux, test_windows)
 ├── demo/                     # Interactive demonstration program
-├── tests/                    # 178 unit & regression tests (100% Linux + Windows parity)
+├── tests/                    # 199 unit & regression tests (182 in the Windows build)
 └── CMakeLists.txt            # Exports libnoescape, static/shared targets, and executables
 ```
 

@@ -1,6 +1,9 @@
 #include "tests/test_framework.hpp"
 #include "noescape_sdk.h"
 #include "noescape/core/types.hpp"
+#include "noescape/core/version.hpp"
+#include "noescape/network/panel_client.hpp"
+#include "src/sdk/auto_init_config.hpp"
 #include <string>
 #include <thread>
 
@@ -170,4 +173,25 @@ TEST(SDK, ResetInputLifecycle) {
     NoEscape_ResetInput();
     ASSERT_EQ(NoEscape_GetThreatScore(), 0);
     NoEscape_Shutdown();
+}
+
+TEST(SDK, StandaloneAutoInitConfigRequiresCorroboration) {
+    // Used by LD_PRELOAD / DllMain auto-init when NOESCAPE_PANEL_URL is not set
+    NoEscapeConfig cfg = noescape::sdk::detail::StandaloneAutoInitConfig();
+    ASSERT_EQ(cfg.struct_size, static_cast<uint32_t>(sizeof(NoEscapeConfig))); // extended fields are honoured
+    ASSERT_EQ(cfg.enforcement_mode, static_cast<int>(noescape::core::EnforcementMode::ENFORCE));
+    ASSERT_TRUE(cfg.enforce_ban);
+    ASSERT_TRUE(cfg.terminate_on_ban);
+    ASSERT_TRUE(cfg.show_ban_ui);
+    ASSERT_TRUE(cfg.require_multi_signal_corroboration);
+}
+
+TEST(SDK, VersionStringsShareSingleSource) {
+    const std::string version = NOESCAPE_VERSION_STRING;
+    ASSERT_EQ(version, std::to_string(NOESCAPE_VERSION_MAJOR) + "." + std::to_string(NOESCAPE_VERSION_MINOR) +
+                       "." + std::to_string(NOESCAPE_VERSION_PATCH));
+    ASSERT_EQ(noescape::core::EngineConfig().clientBuildVersion, version);
+    ASSERT_EQ(noescape::core::DetectionEvent().detection_version, version);
+    ASSERT_EQ(std::string(NoEscape_GetDefaultConfig().client_build_version), version);
+    ASSERT_EQ(noescape::network::PanelClient("", "").GetClientBuildVersion(), version);
 }

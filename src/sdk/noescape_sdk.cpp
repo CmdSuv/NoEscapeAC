@@ -2,6 +2,7 @@
 #include "noescape/core/engine.hpp"
 #include "noescape/overlay/overlay_detector.hpp"
 #include "noescape/core/logger.hpp"
+#include "noescape/core/version.hpp"
 
 #include <memory>
 #include <mutex>
@@ -57,7 +58,7 @@ NoEscapeConfig NoEscape_GetProfileConfig(NoEscapeProfile profile) {
     }
 
     auto coreCfg = noescape::core::EngineConfig::FromProfile(coreProfile);
-    static const std::string s_client_version = "7.0.13";
+    static const std::string s_client_version = NOESCAPE_VERSION_STRING;
 
     cfg.panel_url = nullptr;
     cfg.secret_key = nullptr;

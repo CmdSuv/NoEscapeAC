@@ -1,6 +1,7 @@
 #if defined(NOESCAPE_EXPORTS) || defined(NOESCAPE_BUILD_SHARED)
 
 #include "noescape_sdk.h"
+#include "auto_init_config.hpp"
 
 // ============================================================================
 // Windows Platform Auto-Initialization (DllMain / Loader Lock Safe)
@@ -77,11 +78,9 @@ DWORD WINAPI WindowsAutoInitWorker(LPVOID lpParam) {
         cfg = NoEscape_GetDefaultConfig();
         cfg.panel_url = urlBuf;
     } else {
-        // Standalone client auto-init (e.g. game launcher / Minecraft): enforce locally
-        cfg = NoEscape_GetProfileConfig(NOESCAPE_PROFILE_TESTING);
-        cfg.enforce_ban = true;
-        cfg.terminate_on_ban = true;
-        cfg.show_ban_ui = true;
+        // Standalone client auto-init (e.g. game launcher / Minecraft): enforce locally,
+        // on corroborated evidence only
+        cfg = noescape::sdk::detail::StandaloneAutoInitConfig();
     }
 
     char keyBuf[256]{};
@@ -324,11 +323,9 @@ void* LinuxAutoInitWorker(void* arg) {
         cfg = NoEscape_GetDefaultConfig();
         cfg.panel_url = panelUrlEnv;
     } else {
-        // Standalone client auto-init (e.g. game launcher / Minecraft): enforce locally
-        cfg = NoEscape_GetProfileConfig(NOESCAPE_PROFILE_TESTING);
-        cfg.enforce_ban = true;
-        cfg.terminate_on_ban = true;
-        cfg.show_ban_ui = true;
+        // Standalone client auto-init (e.g. game launcher / Minecraft): enforce locally,
+        // on corroborated evidence only
+        cfg = noescape::sdk::detail::StandaloneAutoInitConfig();
     }
 
     const char* secretKeyEnv = std::getenv("NOESCAPE_SECRET_KEY");
