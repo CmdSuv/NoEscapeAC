@@ -794,3 +794,116 @@ TEST(Regression, KernelIntegrityAndExternalHandleAuditCleanOnHealthyHost) {
 }
 
 
+
+// A msvcrt-linked MinGW build imports the CRT *variables* _fmode, _commode and __initenv. Their IAT
+// slots point into msvcrt's non-executable data section by design and are not hooks.
+TEST(Regression, TableAuditIgnoresImportedCrtDataSymbols) {
+    for (const auto& ev : memory::Unhooker::Instance().AuditImportExportTables()) {
+        for (const char* sym : {"_fmode", "_commode", "__initenv"}) {
+            if (ev.details.find(sym) != std::string::npos) {
+                throw std::runtime_error("table audit flagged imported CRT data symbol: " + ev.details);
+            }
+        }
+    }
+}
+
+#if defined(_WIN32)
+namespace {
+struct IatSlot {
+    ULONG_PTR* slot{nullptr};
+    std::string qualifiedName; // "<dll as named in the import descriptor>!<symbol>", as the audit reports it
+};
+
+// The main module's IAT slot importing `symbol` by name from `dll` (DLL name matched case-insensitively).
+IatSlot FindMainModuleIatSlot(const char* dll, const char* symbol) {
+    const auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress) return {};
+    for (auto* desc = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress);
+         desc->Name != 0; ++desc) {
+        const char* dllName = reinterpret_cast<const char*>(base + desc->Name);
+        if (_stricmp(dllName, dll) != 0 || !desc->OriginalFirstThunk) continue;
+        auto* names = reinterpret_cast<const IMAGE_THUNK_DATA*>(base + desc->OriginalFirstThunk);
+        auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + desc->FirstThunk);
+        for (; names->u1.AddressOfData != 0; ++names, ++slots) {
+            if (names->u1.Ordinal & IMAGE_ORDINAL_FLAG) continue;
+            const auto* byName = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData);
+            if (std::strcmp(reinterpret_cast<const char*>(byName->Name), symbol) == 0) {
+                return {reinterpret_cast<ULONG_PTR*>(&slots->u1.Function), std::string(dllName) + "!" + symbol};
+            }
+        }
+    }
+    return {};
+}
+
+// Rewrites one IAT slot for the lifetime of the object, restoring the loader's binding afterwards.
+class IatSlotPatch {
+public:
+    IatSlotPatch(ULONG_PTR* slot, uintptr_t value) : slot_(slot), original_(*slot) { Write(value); }
+    ~IatSlotPatch() { Write(original_); }
+    IatSlotPatch(const IatSlotPatch&) = delete;
+    IatSlotPatch& operator=(const IatSlotPatch&) = delete;
+private:
+    void Write(uintptr_t value) {
+        DWORD old = 0;
+        VirtualProtect(slot_, sizeof(*slot_), PAGE_READWRITE, &old);
+        *slot_ = value;
+        VirtualProtect(slot_, sizeof(*slot_), old, &old);
+    }
+    ULONG_PTR* slot_;
+    ULONG_PTR original_;
+};
+
+bool TableAuditReportsNonExecutableRedirect(const std::string& qualifiedSymbol) {
+    for (const auto& ev : memory::Unhooker::Instance().AuditImportExportTables()) {
+        if (ev.type == core::DetectionType::IAT_GOT_HOOK_DETECTED &&
+            ev.details.find("'" + qualifiedSymbol + "'") != std::string::npos &&
+            ev.details.find("non-executable") != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int g_imageDataTarget = 1; // lives in this executable's non-executable .data section
+} // namespace
+
+// Skipping imported variables must not open a hole for real hooks: a *function* import redirected to
+// non-executable memory (private, or a data section of a loaded image) is still reported, and so is
+// a data import whose slot no longer holds the loader's binding for that export.
+TEST(Regression, IatAuditStillFlagsSlotsRedirectedToNonExecutableMemory) {
+    BOOL (WINAPI* volatile keepBeepImported)(DWORD, DWORD) = &::Beep; // forces a kernel32!Beep IAT slot
+    (void)keepBeepImported;
+    const IatSlot beep = FindMainModuleIatSlot("kernel32.dll", "Beep");
+    ASSERT_TRUE(beep.slot != nullptr);
+    ASSERT_FALSE(TableAuditReportsNonExecutableRedirect(beep.qualifiedName)); // genuine binding is clean
+
+    void* privateData = VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    ASSERT_TRUE(privateData != nullptr);
+    bool privateFlagged = false;
+    {
+        IatSlotPatch patch(beep.slot, reinterpret_cast<uintptr_t>(privateData));
+        privateFlagged = TableAuditReportsNonExecutableRedirect(beep.qualifiedName);
+    }
+    VirtualFree(privateData, 0, MEM_RELEASE);
+
+    bool imageDataFlagged = false;
+    {
+        IatSlotPatch patch(beep.slot, reinterpret_cast<uintptr_t>(&g_imageDataTarget));
+        imageDataFlagged = TableAuditReportsNonExecutableRedirect(beep.qualifiedName);
+    }
+
+    bool tamperedDataImportFlagged = true;
+    const IatSlot fmode = FindMainModuleIatSlot("msvcrt.dll", "_fmode"); // msvcrt-linked builds only
+    if (fmode.slot) {
+        IatSlotPatch patch(fmode.slot, reinterpret_cast<uintptr_t>(&g_imageDataTarget));
+        tamperedDataImportFlagged = TableAuditReportsNonExecutableRedirect(fmode.qualifiedName);
+    }
+
+    ASSERT_TRUE(privateFlagged);
+    ASSERT_TRUE(imageDataFlagged);
+    ASSERT_TRUE(tamperedDataImportFlagged);
+}
+#endif

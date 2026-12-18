@@ -14,7 +14,7 @@
 |---|---|---|
 | **C++20 Compilation** | **VERIFIED GREEN** | Compiled clean under GCC 16, Clang 17, MinGW-w64, and MSVC 2022. |
 | **Unit & Integration Tests (Linux)** | **178 / 178 PASSED (100%)** | Full Linux test suite `noescape_tests` passes with 100% green status via `./scripts/test_linux.sh`. |
-| **Unit & Integration Tests (Windows PE)** | **178 / 178 PASSED (100%)** | Full Windows PE test suite `noescape_tests.exe` passes with 100% green status under Wine via `./scripts/test_windows.sh`. |
+| **Unit & Integration Tests (Windows PE)** | **180 / 180 PASSED (100%)** | Full Windows PE test suite `noescape_tests.exe` passes under Wine 9.0 (Ubuntu 24.04, msvcrt-linked MinGW-w64 `g++-mingw-w64-x86-64-posix`). The PE IAT audit no longer reports imported CRT data symbols (`msvcrt.dll!_fmode`, `_commode`, `__initenv`) as hooks; that false positive previously failed `Regression.AuditLoopDetectsDeadWatchdog` and, when a table audit landed inside its window, `Hardening.WatchdogThreadLifecycleClean`. |
 | **Cross-Platform Test Runner** | **VERIFIED GREEN** | `./scripts/test_all.sh` executes dual-platform test matrix back-to-back with 100% pass rate. |
 | **Git Commit History Integrity** | **SANITIZED & CLEAN** | Strictly Omar Yiğitcan Mengü (`@CmdSuv`) & OnlyCosmos (`@OnlyCosmos`) attribution; zero AI artifacts. |
 | **Cross-Platform Compatibility** | **PARITY ACHIEVED** | Full functional parity between Windows x64 and Linux x86_64, with dedicated Windows CNG (`ncrypt`) and forwarder support. |

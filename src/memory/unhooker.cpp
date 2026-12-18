@@ -96,6 +96,59 @@ std::string ModuleOfAddress(uintptr_t addr, std::wstring* widePath = nullptr) {
     return utf8;
 }
 
+// True when `addr` lies in a section of a loader-registered PE image whose header marks it as
+// neither code nor executable, i.e. the address of an exported variable rather than a function.
+bool LiesInNonExecutableImageSection(uintptr_t addr) {
+    HMODULE mod = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(addr), &mod) || !mod) {
+        return false;
+    }
+    const auto base = reinterpret_cast<uintptr_t>(mod);
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
+
+    const uintptr_t rva = addr - base;
+    const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
+        const uintptr_t start = sec->VirtualAddress;
+        const uintptr_t size = std::max<uintptr_t>(sec->Misc.VirtualSize, sec->SizeOfRawData);
+        if (rva >= start && rva < start + size) {
+            return (sec->Characteristics & (IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_CNT_CODE)) == 0;
+        }
+    }
+    return false; // headers or outside every section: not a recognisable data export
+}
+
+// An import of an exported *variable* (msvcrt!_fmode, _commode, __initenv, ...) legitimately
+// binds its IAT slot to a non-executable data section: nothing is ever called through it, so it
+// is not a hook candidate. Only a slot that holds exactly the address the loader resolves for that
+// export, inside a non-executable section of a loaded image, on a plain readable image page,
+// qualifies. A function import pointing at non-executable memory, a guard/no-access page (VEH
+// hooking) or a tampered data slot therefore still goes through InspectTableEntry. Spoofing the
+// classification cannot hide a code hook, as a skipped slot points at memory that cannot execute.
+bool IsGenuineDataImportBinding(HMODULE exporter, const char* import_name, WORD ordinal, uintptr_t slot_target) {
+    if (!exporter || slot_target < 0x10000) return false;
+
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (VirtualQuery(reinterpret_cast<LPCVOID>(slot_target), &mbi, sizeof(mbi)) == 0) return false;
+    constexpr DWORD kExecMask = PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    constexpr DWORD kReadMask = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY;
+    if (mbi.State != MEM_COMMIT || mbi.Type != MEM_IMAGE) return false;
+    if ((mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || (mbi.Protect & kExecMask) || !(mbi.Protect & kReadMask)) {
+        return false;
+    }
+
+    // Resolve through the loader (follows export forwarders and ordinals) and require an exact match
+    FARPROC exported = import_name ? GetProcAddress(exporter, import_name)
+                                   : GetProcAddress(exporter, MAKEINTRESOURCEA(ordinal));
+    if (!exported || reinterpret_cast<uintptr_t>(exported) != slot_target) return false;
+
+    return LiesInNonExecutableImageSection(slot_target);
+}
+
 // Reads the function's bytes from the PE file on disk, translating RVA -> file offset through
 // the section table and masking every byte touched by a base relocation.
 DiskPrologue ReadDiskPrologue(uintptr_t addr) {
@@ -725,17 +778,30 @@ std::vector<core::DetectionEvent> Unhooker::AuditImportExportTables() {
             for (; desc->Name != 0 && desc->FirstThunk != 0; ++desc) {
                 const char* dllName = reinterpret_cast<const char*>(base + desc->Name);
                 std::string expectedMod = dllName ? dllName : "";
+                HMODULE exporter = dllName ? GetModuleHandleA(dllName) : nullptr;
+                // Without an OriginalFirstThunk (import name table) the bound IAT holds resolved
+                // addresses only: no import names/ordinals are recoverable for these slots.
+                const bool haveNameTable = desc->OriginalFirstThunk != 0;
                 auto thunk = reinterpret_cast<const IMAGE_THUNK_DATA*>(base + desc->FirstThunk);
-                auto origThunk = desc->OriginalFirstThunk
+                auto origThunk = haveNameTable
                     ? reinterpret_cast<const IMAGE_THUNK_DATA*>(base + desc->OriginalFirstThunk)
                     : thunk;
                 for (; thunk->u1.Function != 0; ++thunk, ++origThunk) {
                     uintptr_t slotAddr = reinterpret_cast<uintptr_t>(&thunk->u1.Function);
                     uintptr_t fnTarget = static_cast<uintptr_t>(thunk->u1.Function);
                     std::string symName = dllName ? dllName : "IAT";
-                    if (!(origThunk->u1.Ordinal & IMAGE_ORDINAL_FLAG)) {
-                        auto byName = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + origThunk->u1.AddressOfData);
-                        symName += std::string("!") + reinterpret_cast<const char*>(byName->Name);
+                    if (haveNameTable) {
+                        const char* importName = nullptr;
+                        WORD ordinal = 0;
+                        if (origThunk->u1.Ordinal & IMAGE_ORDINAL_FLAG) {
+                            ordinal = static_cast<WORD>(IMAGE_ORDINAL(origThunk->u1.Ordinal));
+                        } else {
+                            auto byName = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(base + origThunk->u1.AddressOfData);
+                            importName = reinterpret_cast<const char*>(byName->Name);
+                            symName += std::string("!") + importName;
+                        }
+                        // Imported variables point into data sections by design: not a hook candidate
+                        if (IsGenuineDataImportBinding(exporter, importName, ordinal, fnTarget)) continue;
                     }
                     auto ev = InspectTableEntry("PE_IAT", symName, slotAddr, fnTarget, expectedMod);
                     if (ev.has_value()) events.push_back(*ev);
