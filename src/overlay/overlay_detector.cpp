@@ -11,6 +11,8 @@
 #include <ctime>
 #include <cstring>
 #include <cctype>
+#include <cstddef>
+#include <cstdint>
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -42,6 +44,39 @@ std::string PtrToHex(uintptr_t addr) {
     std::ostringstream ss;
     ss << "0x" << std::hex << addr;
     return ss.str();
+}
+
+// True if every byte of [start, start + len) is committed, readable memory. A registered
+// vtable can outlive its module (the DLL/shared object gets unloaded), and dereferencing
+// it then either faults or reads whatever was mapped there afterwards.
+bool IsReadableRange(uintptr_t start, size_t len) {
+    if (start < 0x10000 || len == 0) return false;
+    const uintptr_t end = start + len;
+    if (end < start) return false;
+#if defined(_WIN32)
+    constexpr DWORD kReadable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY |
+                                PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    for (uintptr_t cur = start; cur < end;) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (VirtualQuery(reinterpret_cast<LPCVOID>(cur), &mbi, sizeof(mbi)) == 0) return false;
+        if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ||
+            !(mbi.Protect & kReadable)) {
+            return false;
+        }
+        cur = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    }
+    return true;
+#else
+    const auto regions = memory::MemoryScanner::Instance().QueryMemoryRegions();
+    for (uintptr_t cur = start; cur < end;) {
+        auto it = std::find_if(regions.begin(), regions.end(), [cur](const memory::MemoryRegion& r) {
+            return r.readable && cur >= r.start && cur < r.end;
+        });
+        if (it == regions.end()) return false;
+        cur = it->end;
+    }
+    return true;
+#endif
 }
 
 } // namespace
@@ -154,9 +189,26 @@ bool OverlayDetector::InitializeSwapchainFingerprint() {
     }
 
     if (SUCCEEDED(hr) && pSwapChain) {
+        constexpr size_t kSwapchainVTableEntries = 25;
         void** vtable = *reinterpret_cast<void***>(pSwapChain);
-        if (vtable) {
-            RegisterSwapchainVTable(vtable, 25);
+        // The vtable lives in dxgi.dll's read-only data and its entries point at dxgi.dll
+        // code. The FreeLibrary calls below drop our only references when the game has not
+        // created a device yet, which unloads the DLL and leaves the registered vtable
+        // dangling: the next audit then faults on it. Pin the owning modules so the audited
+        // memory stays mapped for the life of the process (a game that loads D3D later gets
+        // this same, audited instance).
+        auto pinOwningModule = [](const void* addr) {
+            HMODULE owner = nullptr;
+            return GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                      static_cast<LPCSTR>(addr), &owner) != 0;
+        };
+        if (vtable && pinOwningModule(vtable)) {
+            for (size_t i = 0; i < kSwapchainVTableEntries; ++i) {
+                // An entry outside any module is not pinnable, and is exactly what the audit
+                // reports as an unbacked trampoline.
+                if (vtable[i]) pinOwningModule(vtable[i]);
+            }
+            RegisterSwapchainVTable(vtable, kSwapchainVTableEntries);
         }
         using ReleaseFn = ULONG(WINAPI*)(void*);
         if (vtable && vtable[2]) reinterpret_cast<ReleaseFn>(vtable[2])(pSwapChain);
@@ -182,6 +234,13 @@ bool OverlayDetector::InitializeSwapchainFingerprint() {
 void OverlayDetector::RegisterSwapchainVTable(void** vtable, size_t entry_count) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (vtable && entry_count > 0) {
+        // Every engine Initialize() re-runs the swapchain fingerprint; registering the same
+        // vtable again would only make each audit inspect it repeatedly.
+        auto it = std::find(registered_vtables_.begin(), registered_vtables_.end(), vtable);
+        if (it != registered_vtables_.end()) {
+            registered_vtable_sizes_[static_cast<size_t>(it - registered_vtables_.begin())] = entry_count;
+            return;
+        }
         registered_vtables_.push_back(vtable);
         registered_vtable_sizes_.push_back(entry_count);
     }
@@ -191,6 +250,11 @@ void OverlayDetector::ClearRegisteredVTables() {
     std::lock_guard<std::mutex> lock(mutex_);
     registered_vtables_.clear();
     registered_vtable_sizes_.clear();
+}
+
+size_t OverlayDetector::RegisteredVTableCount() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return registered_vtables_.size();
 }
 
 void OverlayDetector::AllowlistOverlayTitle(const std::string& title_keyword) {
@@ -785,10 +849,20 @@ std::vector<core::DetectionEvent> OverlayDetector::AuditSwapchainHooks() {
         sizesCopy = registered_vtable_sizes_;
     }
 
+    std::vector<void**> staleVtables;
     for (size_t i = 0; i < vtablesCopy.size(); ++i) {
         void** vtable = vtablesCopy[i];
         size_t count = sizesCopy[i];
         if (!vtable) continue;
+
+        // A vtable whose memory is gone belongs to an unloaded module. Reading it would
+        // crash, and once the range is reused it would audit unrelated data as function
+        // pointers (false "unbacked trampoline" detections), so drop it instead.
+        if (count > SIZE_MAX / sizeof(void*) ||
+            !IsReadableRange(reinterpret_cast<uintptr_t>(vtable), count * sizeof(void*))) {
+            staleVtables.push_back(vtable);
+            continue;
+        }
 
         for (size_t idx = 0; idx < count; ++idx) {
             void* entryPtr = vtable[idx];
@@ -799,6 +873,21 @@ std::vector<core::DetectionEvent> OverlayDetector::AuditSwapchainHooks() {
             if (ev) {
                 events.push_back(*ev);
             }
+        }
+    }
+
+    if (!staleVtables.empty()) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (void** stale : staleVtables) {
+            for (size_t i = registered_vtables_.size(); i-- > 0;) {
+                if (registered_vtables_[i] == stale) {
+                    registered_vtables_.erase(registered_vtables_.begin() + static_cast<std::ptrdiff_t>(i));
+                    registered_vtable_sizes_.erase(registered_vtable_sizes_.begin() + static_cast<std::ptrdiff_t>(i));
+                }
+            }
+            core::Logger::Instance().Warn("Dropped swapchain vtable at " +
+                                          PtrToHex(reinterpret_cast<uintptr_t>(stale)) +
+                                          ": its memory is no longer readable (owning module unloaded)");
         }
     }
 

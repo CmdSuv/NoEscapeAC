@@ -2,7 +2,11 @@
 #include "noescape/overlay/overlay_detector.hpp"
 #include <cstring>
 
-#if !defined(_WIN32)
+#include <string>
+
+#if defined(_WIN32)
+#include <windows.h>
+#else
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -141,6 +145,115 @@ TEST(Overlay, DynamicSwapchainVTableInspection) {
     auto events = detector.AuditSwapchainHooks();
     ASSERT_GT(events.size(), 0);
     ASSERT_EQ(events[0].type, core::DetectionType::RENDERING_HOOK_DETECTED);
+
+    detector.ClearRegisteredVTables();
+}
+
+namespace {
+
+// One page the test can make unreadable (as an unloaded module's vtable would be).
+struct ProtectablePage {
+    void* base{nullptr};
+    size_t size{0};
+
+    ProtectablePage() {
+#if defined(_WIN32)
+        SYSTEM_INFO si{};
+        GetSystemInfo(&si);
+        size = si.dwPageSize;
+        base = VirtualAlloc(nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+#else
+        long pageSize = sysconf(_SC_PAGESIZE);
+        size = pageSize > 0 ? static_cast<size_t>(pageSize) : 4096;
+        void* p = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        base = (p == MAP_FAILED) ? nullptr : p;
+#endif
+    }
+    ~ProtectablePage() {
+        if (!base) return;
+#if defined(_WIN32)
+        VirtualFree(base, 0, MEM_RELEASE);
+#else
+        munmap(base, size);
+#endif
+    }
+    bool SetReadable(bool readable) {
+#if defined(_WIN32)
+        DWORD old = 0;
+        return VirtualProtect(base, size, readable ? PAGE_READWRITE : PAGE_NOACCESS, &old) != 0;
+#else
+        return mprotect(base, size, readable ? (PROT_READ | PROT_WRITE) : PROT_NONE) == 0;
+#endif
+    }
+};
+
+bool HasVTableEvent(const std::vector<core::DetectionEvent>& events) {
+    for (const auto& ev : events) {
+        if (ev.details.find("VTable[") != std::string::npos) return true;
+    }
+    return false;
+}
+
+} // namespace
+
+TEST(Overlay, UnreadableRegisteredVTableIsDroppedNotDereferenced) {
+    // Regression: the swapchain vtable registered at Initialize() pointed into dxgi.dll,
+    // which was unloaded right after, and the next audit faulted reading it.
+    auto& detector = OverlayDetector::Instance();
+    detector.ClearRegisteredVTables();
+
+    ProtectablePage page;
+    ASSERT_TRUE(page.base != nullptr);
+
+    uint8_t fakeTrampoline[8] = {0x90, 0xC3};
+    void** vtable = static_cast<void**>(page.base);
+    vtable[0] = reinterpret_cast<void*>(&LegitimateSwapchainStub);
+    vtable[1] = reinterpret_cast<void*>(fakeTrampoline); // would be reported if inspected
+    detector.RegisterSwapchainVTable(vtable, 2);
+    ASSERT_EQ(detector.RegisteredVTableCount(), 1u);
+
+    ASSERT_TRUE(page.SetReadable(false));
+    auto events = detector.AuditSwapchainHooks(); // must not fault
+    ASSERT_FALSE(HasVTableEvent(events));
+    ASSERT_EQ(detector.RegisteredVTableCount(), 0u);
+
+    // Memory that comes back at that address is not the old vtable: it stays dropped.
+    ASSERT_TRUE(page.SetReadable(true));
+    ASSERT_FALSE(HasVTableEvent(detector.AuditSwapchainHooks()));
+
+    detector.ClearRegisteredVTables();
+}
+
+TEST(Overlay, RegisteringSameVTableTwiceKeepsOneEntry) {
+    auto& detector = OverlayDetector::Instance();
+    detector.ClearRegisteredVTables();
+
+    void* vtable[2] = {reinterpret_cast<void*>(&LegitimateSwapchainStub),
+                       reinterpret_cast<void*>(&LegitimateSwapchainStub)};
+    detector.RegisterSwapchainVTable(vtable, 2);
+    detector.RegisterSwapchainVTable(vtable, 2);
+    ASSERT_EQ(detector.RegisteredVTableCount(), 1u);
+
+    detector.ClearRegisteredVTables();
+}
+
+TEST(Overlay, SwapchainFingerprintStaysMappedAcrossAudits) {
+    // On Windows with a working D3D11 (hardware or WARP) this registers the real
+    // IDXGISwapChain vtable and releases the temporary device and DLL references. The
+    // vtable must stay mapped and registered across audits; elsewhere it registers nothing.
+    auto& detector = OverlayDetector::Instance();
+    detector.ClearRegisteredVTables();
+
+    // The return value depends on the host having a window station and D3D (false under
+    // a headless Wine, for example); the invariants below hold either way.
+    detector.InitializeSwapchainFingerprint();
+    const size_t registered = detector.RegisteredVTableCount();
+    detector.InitializeSwapchainFingerprint(); // engine re-initialisation
+    ASSERT_EQ(detector.RegisteredVTableCount(), registered);
+
+    detector.AuditSwapchainHooks();
+    detector.AuditSwapchainHooks();
+    ASSERT_EQ(detector.RegisteredVTableCount(), registered);
 
     detector.ClearRegisteredVTables();
 }

@@ -90,6 +90,7 @@ public:
     bool InitializeSwapchainFingerprint();
     void RegisterSwapchainVTable(void** vtable, size_t entry_count);
     void ClearRegisteredVTables();
+    size_t RegisteredVTableCount() const;
 
     // Full combined audit pass
     std::vector<core::DetectionEvent> PerformAudit();

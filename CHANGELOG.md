@@ -10,10 +10,13 @@ All notable technical changes to the NoEscape Anti-Cheat system are documented i
 - **Windows ban screen path quoting (`engine.cpp`):** the argument sanitizer replaced `\` with `'`, corrupting every absolute Windows path passed to `python.exe`. Script paths now keep their separators (normalised to `/`).
 - **`NOESCAPE_BUILD_TESTS` (`CMakeLists.txt`):** the flag passed by CI and the test scripts now exists (default `ON`) and gates the test target.
 - **Single version source (`version.hpp`):** CMake's project version (was `7.0.0`), `clientBuildVersion` / panel client build version (were `7.0.13`) and `detection_version` (was `7.0.14`) now all derive from `include/noescape/core/version.hpp` (`7.0.14`).
-- **Documentation:** test counts corrected to the real figures (199 on Linux, 182 in the Windows build).
+- **Documentation:** test counts corrected to the real figures (202 on Linux, 185 in the Windows build).
+- **Windows crash on the first audit cycle (`overlay_detector.cpp`):** `InitializeSwapchainFingerprint()` registered the `IDXGISwapChain` vtable of a temporary D3D11 device, then released its only `d3d11.dll` / `dxgi.dll` references. In a process that had not created a device yet, dxgi.dll unloaded and the next `AuditSwapchainHooks()` dereferenced the dangling vtable (access violation in `Client::Tick()`). The owning modules are now pinned before the references are released, a registered vtable whose memory is no longer readable is dropped instead of read (once reused, that memory would also have been audited as function pointers), and re-initialising no longer registers the same vtable twice.
+- **MSVC build (`CMakeLists.txt`):** `NOMINMAX` is defined globally, so `<windows.h>` no longer breaks `std::min` / `std::max` (C2589), which had kept the Windows MSVC CI job red.
 
 ### Added
-- Tests: `Engine.BanUiCandidatesFollowModuleLocation`, `Engine.StandaloneEnforcementRequiresCorroboration`, `SDK.StandaloneAutoInitConfigRequiresCorroboration`, `SDK.VersionStringsShareSingleSource`.
+- Tests: `Engine.BanUiCandidatesFollowModuleLocation`, `Engine.StandaloneEnforcementRequiresCorroboration`, `SDK.StandaloneAutoInitConfigRequiresCorroboration`, `SDK.VersionStringsShareSingleSource`, `Overlay.UnreadableRegisteredVTableIsDroppedNotDereferenced`, `Overlay.RegisteringSameVTableTwiceKeepsOneEntry`, `Overlay.SwapchainFingerprintStaysMappedAcrossAudits`.
+- Windows test runner: an unhandled exception prints its code, the faulting address and a symbolized stack (`tests/crash_reporter.hpp`).
 
 ## [Release 1.6.0] — 2026-11-08 (Cross-Platform Live Verification & Evasion Hardening Release)
 
