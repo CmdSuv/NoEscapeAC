@@ -4,6 +4,7 @@
 #include "noescape/minecraft/jar_inspector.hpp"
 #include "noescape/minecraft/zip_reader.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <map>
 
