@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <system_error>
 
+#include "noescape/minecraft/forensics.hpp"
 #include "noescape/minecraft/json.hpp"
 
 namespace noescape::minecraft {
@@ -101,6 +102,47 @@ void Flatten(const JarReport& r, const std::string& prefix, uint32_t pid, const 
 
 }  // namespace
 
+void AppendScanObservations(const ScanResult& r, const std::string& findingKeyPrefix, const std::string& ruleKeyPrefix,
+                            uint32_t pid, std::vector<Observation>& out) {
+    if (r.verdict == "CLEAN") return;
+    // Split by what the finding is about so the server sees specific, actionable items.
+    for (const auto& f : r.findings) {
+        Observation o;
+        std::string id = f.id;
+        std::string ev0 = f.evidence.empty() ? std::string() : f.evidence.front();
+        bool jvm = StartsWith(id, "jvm_arg") || StartsWith(ev0, "-");
+        bool proc = f.kind == "record" && !jvm &&
+                    (id.find("macro") != std::string::npos || id.find("injector") != std::string::npos ||
+                     id.find("memory_tool") != std::string::npos || id.find("re_tool") != std::string::npos ||
+                     id.find("remote_access") != std::string::npos || id.find("anti_forensic") != std::string::npos);
+        o.type = jvm ? core::DetectionType::MINECRAFT_JVM_ARGUMENT
+                     : proc ? core::DetectionType::MINECRAFT_TOOL_PROCESS
+                            : core::DetectionType::MINECRAFT_SUSPICIOUS_ARTIFACT;
+        o.severity = r.verdict == "NOTE" ? core::Severity::LOW : SevFrom(f.sev, core::Severity::MEDIUM);
+        o.subject = ev0.empty() ? id : ev0;
+        o.verdict = r.verdict;
+        o.score = f.weight;
+        o.summary = f.kind + " " + id;
+        o.evidence = f.evidence;
+        o.key = findingKeyPrefix + "|" + f.kind + "|" + id + "|" + o.subject;
+        o.pid = pid;
+        out.push_back(std::move(o));
+    }
+    for (const auto& rule : r.rules) {
+        Observation o;
+        o.type = core::DetectionType::MINECRAFT_SUSPICIOUS_ARTIFACT;
+        o.severity = r.verdict == "NOTE" ? core::Severity::LOW : SevFrom(rule.sev, core::Severity::MEDIUM);
+        o.subject = rule.id;
+        o.verdict = r.verdict;
+        o.score = rule.weight;
+        o.summary = "rule " + rule.id;
+        o.evidence = rule.evidence;
+        o.key = ruleKeyPrefix + "|" + rule.id;
+        o.pid = pid;
+        out.push_back(std::move(o));
+    }
+}
+
 std::string ObservationToJson(const Observation& o) {
     auto esc = [](const std::string& in) {
         std::string r;
@@ -133,7 +175,7 @@ bool ObservationFromJson(const std::string& line, Observation& o) {
     if (!Json::Parse(line, j, &err) || !j.isObject()) return false;
     std::string type = j["type"].toJsString();
     bool known = false;
-    for (uint32_t i = 0; i <= static_cast<uint32_t>(core::DetectionType::MINECRAFT_COVERAGE_GAP); ++i) {
+    for (uint32_t i = 0; i <= static_cast<uint32_t>(core::DetectionType::MINECRAFT_FORENSIC_ARTIFACT); ++i) {
         auto t = static_cast<core::DetectionType>(i);
         if (type == core::DetectionEvent::TypeToString(t)) { o.type = t; known = true; break; }
     }
@@ -188,7 +230,9 @@ void MinecraftMonitor::ScanJar(const std::string& path, uint32_t pid, std::vecto
         std::vector<Observation> obs;
         Flatten(r, "", pid, r.sha256, obs);
         it = jarCache_.emplace(ck, std::move(obs)).first;
+        modIdByCacheKey_[ck] = r.modId;
     }
+    if (auto m = modIdByCacheKey_.find(ck); m != modIdByCacheKey_.end() && !m->second.empty()) presentModIds_.insert(m->second);
     for (const auto& o : it->second) { Observation c = o; c.pid = pid; Emit(std::move(c), out); }
 }
 
@@ -228,46 +272,14 @@ void MinecraftMonitor::ScanSession(const MinecraftSession& s, const std::vector<
     }
 
     ScanResult r = matcher_.Scan(t, opts_.policyProfile);
-    if (r.verdict != "CLEAN") {
-        // Split by what the finding is about so the server sees specific, actionable items.
-        for (const auto& f : r.findings) {
-            Observation o;
-            bool jvm = false, proc = false;
-            std::string id = f.id;
-            std::string ev0 = f.evidence.empty() ? std::string() : f.evidence.front();
-            jvm = StartsWith(id, "jvm_arg") || StartsWith(ev0, "-") ;
-            proc = f.kind == "record" && !jvm && (id.find("macro") != std::string::npos || id.find("injector") != std::string::npos ||
-                                                  id.find("memory_tool") != std::string::npos || id.find("re_tool") != std::string::npos ||
-                                                  id.find("remote_access") != std::string::npos || id.find("anti_forensic") != std::string::npos);
-            o.type = jvm ? core::DetectionType::MINECRAFT_JVM_ARGUMENT
-                         : proc ? core::DetectionType::MINECRAFT_TOOL_PROCESS
-                                : core::DetectionType::MINECRAFT_SUSPICIOUS_ARTIFACT;
-            o.severity = r.verdict == "NOTE" ? core::Severity::LOW : SevFrom(f.sev, core::Severity::MEDIUM);
-            o.subject = ev0.empty() ? id : ev0;
-            o.verdict = r.verdict;
-            o.score = f.weight;
-            o.summary = f.kind + " " + id;
-            o.evidence = f.evidence;
-            o.key = "ses|" + std::to_string(s.pid) + "|" + f.kind + "|" + id + "|" + o.subject;
-            o.pid = s.pid;
-            Emit(std::move(o), out);
-        }
-        for (const auto& rule : r.rules) {
-            Observation o;
-            o.type = core::DetectionType::MINECRAFT_SUSPICIOUS_ARTIFACT;
-            o.severity = r.verdict == "NOTE" ? core::Severity::LOW : SevFrom(rule.sev, core::Severity::MEDIUM);
-            o.subject = rule.id;
-            o.verdict = r.verdict;
-            o.score = rule.weight;
-            o.summary = "rule " + rule.id;
-            o.evidence = rule.evidence;
-            o.key = "rule|" + std::to_string(s.pid) + "|" + rule.id;
-            o.pid = s.pid;
-            Emit(std::move(o), out);
-        }
+    {
+        std::vector<Observation> found;
+        AppendScanObservations(r, "ses|" + std::to_string(s.pid), "rule|" + std::to_string(s.pid), s.pid, found);
+        for (auto& o : found) Emit(std::move(o), out);
     }
 
     // 2. Java agents and the mods folder.
+    presentModIds_.clear();
     size_t budget = opts_.maxJarsPerPass;
     for (const auto& a : s.javaAgents) {
         std::error_code ec;
@@ -287,6 +299,20 @@ void MinecraftMonitor::ScanSession(const MinecraftSession& s, const std::vector<
         }
     }
     for (const auto& j : modJars) ScanJar(j, s.pid, out, budget, partial);
+
+    if (opts_.forensics) {
+        auto now = std::chrono::steady_clock::now();
+        if (lastForensics_ == std::chrono::steady_clock::time_point{} ||
+            now - lastForensics_ >= std::chrono::seconds(opts_.forensicsEverySeconds)) {
+            lastForensics_ = now;
+            ForensicContext fc;
+            fc.gameDir = s.gameDir;
+            fc.javaPid = s.pid;
+            fc.presentModIds = presentModIds_;
+            ForensicsCollector fcol(matcher_, *opts_.forensics, opts_.policyProfile);
+            for (auto& o : fcol.Run(fc)) { o.pid = s.pid; Emit(std::move(o), out); }
+        }
+    }
 
     if (partial) {
         Observation o;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <set>
@@ -13,6 +14,8 @@
 #include "noescape/minecraft/signature_matcher.hpp"
 
 namespace noescape::minecraft {
+
+class ForensicsProvider;
 
 // One thing the monitor wants the engine/server to know about. The monitor never bans: it reports verdicts and
 // evidence, and the policy (corroboration, the server plugin's own rules) decides.
@@ -29,6 +32,10 @@ struct Observation {
     uint32_t pid{0};
 };
 
+// Turns a scan result into observations (one per finding and rule). Shared by every collector.
+void AppendScanObservations(const ScanResult& r, const std::string& findingKeyPrefix, const std::string& ruleKeyPrefix,
+                            uint32_t pid, std::vector<Observation>& out);
+
 // One-line JSON form (JSONL) used by the agent log and the report protocol.
 std::string ObservationToJson(const Observation& o);
 
@@ -40,6 +47,9 @@ struct MonitorOptions {
     size_t maxJarsPerPass{600};    // beyond this the pass is reported as partial
     int maxModsDepth{2};           // mods/ and mods/<version>/
     std::set<std::string> knownGoodSha256;
+    // Machine forensics (services, event logs, prefetch, drivers...). Not owned; null disables them.
+    const ForensicsProvider* forensics{nullptr};
+    int forensicsEverySeconds{600};
 };
 
 // Watches running Minecraft clients: JVM arguments, agents, the mods folder and the other processes on the
@@ -67,6 +77,9 @@ private:
     MonitorOptions opts_;
     JarInspector inspector_;
     std::vector<MinecraftSession> sessions_;
+    std::map<std::string, std::string> modIdByCacheKey_;
+    std::set<std::string> presentModIds_;
+    std::chrono::steady_clock::time_point lastForensics_{};
     std::map<std::string, std::vector<Observation>> jarCache_;  // path|size|mtime -> observations
     std::set<std::string> reported_;
 };

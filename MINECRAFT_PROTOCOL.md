@@ -76,9 +76,9 @@ Gözlem:
  "key":"jar|…","evidence":["rule:…","record:client_path:com/anubis/"]}
 ```
 
-`type`: `MINECRAFT_CHEAT_CLIENT` · `MINECRAFT_SUSPICIOUS_ARTIFACT` · `MINECRAFT_JVM_ARGUMENT` · `MINECRAFT_TOOL_PROCESS` · `MINECRAFT_COVERAGE_GAP`.
+`type`: `MINECRAFT_CHEAT_CLIENT` · `MINECRAFT_SUSPICIOUS_ARTIFACT` · `MINECRAFT_JVM_ARGUMENT` · `MINECRAFT_TOOL_PROCESS` · `MINECRAFT_FORENSIC_ARTIFACT` · `MINECRAFT_COVERAGE_GAP`.
 `verdict`: `EVIDENCE` (≥100 puan) · `REVIEW` (≥40) · `NOTE` · `COVERAGE`.
-`severity`: 0 INFO … 5 FATAL_BAN. `key` kaynağı belli eder: `jar|` (diskteki jar), `mem|`/`redef|` (JVM belleği), `ses|`/`rule|` (başlatma argümanları/makine).
+`severity`: 0 INFO … 5 FATAL_BAN. `key` kaynağı belli eder: `jar|` (diskteki jar), `mem|`/`redef|` (JVM belleği), `ses|`/`rule|` (başlatma argümanları), `for|` (makine adli kontrolleri). `for|` ayrı bir bağımsız kaynak sayılır: örn. Prefetch'te enjektör izi + diskte hile jar'ı → `corroborated`.
 
 Başarılı yanıt: 200 `{"ok":true,"accepted":N,"sequence_gap":bool}`. 4xx/5xx/ağ hatası → istemci üstel geri çekilmeyle yeniden dener; rapor kaybolmaz (500 öğeye kadar bekletilir, taşarsa en düşük önemli olan atılır).
 
@@ -102,4 +102,25 @@ Başarılı yanıt: 200 `{"ok":true,"accepted":N,"sequence_gap":bool}`. 4xx/5xx/
 - İstemci oyuncunun makinesinde çalışır; yeterince yetkin bir saldırgan istemciyi yamalayıp "temiz" rapor üretebilir. Karşı önlemler: heartbeat'te kod doğrulama (attestation), `server_public_key` (Ed25519) ve heartbeat zorunluluğu. Protokol bu riski ortadan kaldırmaz, görünür kılar.
 - Ortak sır istemci ikilisinden çıkarılabilir; her sunucu için ayrı sır kullan, sızıntıda döndür (`key_id`).
 - Ajan sınıf **içeriğini** (sabit havuzu) puanlar; bayt kodunu çalıştırmaz. JVM dışı hileler (DMA, çekirdek sürücüleri) bu katmanın dışındadır.
-- Henüz yok (yol haritası): HotSpot süreç-dışı sınıf envanteri (VMStructs), prefetch/amcache/USN/olay günlüğü adli kontrolleri, zafiyetli sürücü ve USB mikrodenetleyici geçmişi. Ajan Windows'ta henüz gerçek JVM'de denenmedi (CI yalnızca derliyor).
+- Henüz yok (yol haritası): HotSpot süreç-dışı sınıf envanteri (VMStructs); Amcache.hve ve ShimCache ayrıştırma, Geri Dönüşüm Kutusu ve `fabric_processed_orphans` kontrolleri (istemci bunları `forensics:not-implemented` bilgi notuyla açıkça bildirir). Ajan Windows'ta henüz gerçek JVM'de denenmedi (CI yalnızca derliyor).
+
+## 8. Windows adli kontroller (`for|`)
+
+Katalogdaki `forensic_checks` istemcide değerlendirilir (Windows; Linux'ta yalnızca taşınabilir olanlar çalışır). Okunamayan her kaynak `MINECRAFT_COVERAGE_GAP` olur, asla "temiz" sayılmaz.
+
+| Kontrol | Kaynak | Not |
+|---|---|---|
+| `svc_sysmain` / `svc_pcasvc` / `svc_dps` / `svc_eventlog` | Servis denetim yöneticisi | durmuş/yok = bulgu |
+| `evt_security_cleared` (1102, 30g) / `evt_system_cleared` (104, 30g) / `evt_time_changed` (4616, 7g, sistem dışı süreç) / `defender_realtime_off` (5001) | Olay günlüğü (wevtapi) | Security günlüğü yönetici ister; yoksa kapsam boşluğu |
+| `defender_exclusion_game_path` | `HKLM\...\Windows Defender\Exclusions\Paths` | yönetici ister |
+| `prefetch_missing_or_stale` + yürütme izi | `C:\Windows\Prefetch\*.pf` dosya adları | SysMain çalışırken boş/7 günden eski = bulgu. Adlar kataloğa (`macro_process`, `injector_tool`…) verilir |
+| `appcompat_pca` | `PcaAppLaunchDic.txt` | Win11 22H2+ |
+| BAM (`amcache_shimcache_bam` kısmı) | `...\Services\bam\State\UserSettings` | son çalıştırma zamanı → `ranWithin24h` |
+| `loaded_vulnerable_driver` | `EnumDeviceDrivers` | yüklü sürücü adları |
+| `usb_microcontroller_history` | `...\Enum\USB` VID | yalnızca bilgi amaçlı (düşük ağırlık) |
+| `usn_journal_reset` | `FSCTL_QUERY_USN_JOURNAL` | günlük 14 günden yeni = bulgu; yönetici ister |
+| `javaw_unknown_module` | `EnumProcessModulesEx` + `WinVerifyTrust` | imzasız ve izin listesinde olmayan modül |
+| `launcher_profile_jvm_args` | `launcher_profiles.json` `javaArgs`, Prism/MultiMC `instance.cfg` | JVM argüman imzalarıyla |
+| `mc_loaded_vs_present` | `logs/latest.log` ↔ mods klasörü mod kimlikleri | son oturumda yüklenip şimdi olmayan mod |
+
+Hiçbiri tek başına ban nedeni değildir: servis kapatmak ya da günlük temizlemek meşru nedenlerle de olur; bunlar `REVIEW` düzeyindedir ve politikanda bağlam olarak kullanılmalıdır.

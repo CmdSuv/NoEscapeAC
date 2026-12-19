@@ -1295,6 +1295,21 @@ bool SignatureMatcher::loaded() const { return impl_ && impl_->loaded; }
 const std::string& SignatureMatcher::version() const { return impl_->version; }
 size_t SignatureMatcher::recordCount() const { return impl_->records.size(); }
 
+std::vector<ForensicCheck> SignatureMatcher::ForensicChecks() const {
+    std::vector<ForensicCheck> out;
+    if (!loaded()) return out;
+    const Json& arr = impl_->db["forensic_checks"];
+    if (!arr.isArray()) return out;
+    for (const auto& c : arr.items()) {
+        ForensicCheck f;
+        f.id = c["id"].toJsString(); f.kind = c["kind"].toJsString(); f.target = c["target"].toJsString();
+        f.violation = c["violation"].toJsString(); f.sev = c["sev"].toJsString(); f.conf = c["conf"].toJsString();
+        f.description = c["d"].toJsString();
+        out.push_back(std::move(f));
+    }
+    return out;
+}
+
 bool SignatureMatcher::ApiRefRelevant(std::string_view ref) const {
     if (!loaded()) return false;
     const auto& values = impl_->apiValues;

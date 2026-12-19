@@ -14,6 +14,7 @@ std::string MinecraftReporter::SourceKind(const Observation& o) {
     const std::string& k = o.key;
     if (k.rfind("mem|", 0) == 0 || k.rfind("redef|", 0) == 0) return "memory";
     if (k.rfind("jar|", 0) == 0 || k.rfind("adv|", 0) == 0 || k.rfind("partial|", 0) == 0) return "disk";
+    if (k.rfind("for|", 0) == 0) return "forensic";
     if (k.rfind("ses|", 0) == 0 || k.rfind("rule|", 0) == 0) return "launch";
     return "other";
 }

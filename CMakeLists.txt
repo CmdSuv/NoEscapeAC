@@ -109,6 +109,8 @@ set(CORE_SOURCES
     src/minecraft/monitor.cpp
     src/minecraft/class_watch.cpp
     src/minecraft/reporter.cpp
+    src/minecraft/forensics.cpp
+    src/minecraft/forensics_system.cpp
     src/sdk/noescape_sdk.cpp
     src/sdk/auto_init.cpp
 )
@@ -120,7 +122,7 @@ set_target_properties(noescape_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(noescape_core PUBLIC NOESCAPE_STATIC)
 if(WIN32)
     set_target_properties(noescape_core PROPERTIES OUTPUT_NAME "noescape_static")
-    target_link_libraries(noescape_core PUBLIC ws2_32 psapi advapi32 wintrust crypt32 winhttp bcrypt ncrypt)
+    target_link_libraries(noescape_core PUBLIC ws2_32 psapi advapi32 wintrust crypt32 winhttp bcrypt ncrypt wevtapi)
 else()
     set_target_properties(noescape_core PROPERTIES OUTPUT_NAME "noescape")
     target_link_libraries(noescape_core PUBLIC pthread dl ${NOESCAPE_TLS_LIBS})
@@ -131,7 +133,7 @@ add_library(noescape_shared SHARED ${CORE_SOURCES})
 set_target_properties(noescape_shared PROPERTIES OUTPUT_NAME "noescape")
 target_compile_definitions(noescape_shared PRIVATE NOESCAPE_EXPORTS NOESCAPE_BUILD_SHARED)
 if(WIN32)
-    target_link_libraries(noescape_shared PUBLIC ws2_32 psapi advapi32 wintrust crypt32 winhttp bcrypt ncrypt)
+    target_link_libraries(noescape_shared PUBLIC ws2_32 psapi advapi32 wintrust crypt32 winhttp bcrypt ncrypt wevtapi)
 else()
     target_link_libraries(noescape_shared PUBLIC pthread dl ${NOESCAPE_TLS_LIBS})
 endif()
@@ -189,6 +191,7 @@ if(NOESCAPE_BUILD_TESTS)
         tests/test_minecraft_monitor.cpp
         tests/test_minecraft_classwatch.cpp
         tests/test_minecraft_reporter.cpp
+        tests/test_minecraft_forensics.cpp
     )
 
     add_executable(noescape_tests ${TEST_SOURCES})

@@ -98,6 +98,11 @@ struct ScanResult {
     std::vector<std::string> hits;  // "type:value" of every active record that matched
 };
 
+// One entry of the catalog's `forensic_checks` list: what a collector should look at on the machine.
+struct ForensicCheck {
+    std::string id, kind, target, violation, sev, conf, description;
+};
+
 // Text primitives (exposed for collectors and tests).
 std::string Canon(std::string_view s);
 std::vector<std::string> Tokens(std::string_view s);
@@ -119,6 +124,9 @@ public:
     // True when `ref` ('owner/Class.member', any case) could hit an api_jvm record. Collectors use it to keep only
     // the references worth handing to Scan() (a modded game loads tens of thousands of unrelated ones).
     bool ApiRefRelevant(std::string_view ref) const;
+
+    // The catalog's forensic_checks (document order). Evaluating them is the collector's job.
+    std::vector<ForensicCheck> ForensicChecks() const;
 
     // `profile` selects a policy profile for restricted mods ("" = none).
     ScanResult Scan(const ScanTarget& target, std::string_view profile = {}) const;

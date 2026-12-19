@@ -1,5 +1,6 @@
 #include "noescape_sdk.h"
 #include "noescape/core/engine.hpp"
+#include "noescape/minecraft/forensics.hpp"
 #include "noescape/minecraft/reporter.hpp"
 #include "noescape/overlay/overlay_detector.hpp"
 #include "noescape/core/logger.hpp"
@@ -381,6 +382,7 @@ void NoEscape_SetHostUsesJit(bool uses_jit) {
 namespace {
 struct McService {
     noescape::minecraft::SignatureMatcher matcher;
+    std::unique_ptr<noescape::minecraft::ForensicsProvider> forensics;
     std::unique_ptr<noescape::network::PanelClient> panel;
     std::unique_ptr<noescape::minecraft::MinecraftMonitor> monitor;
     std::unique_ptr<noescape::minecraft::MinecraftReporter> reporter;
@@ -407,6 +409,8 @@ int NoEscape_EnableMinecraft(const char* catalog_path, const char* agent_log_pat
     if (!svc->matcher.LoadFile(catalog_path, &err)) return 3;  // fail closed: no catalog, no verdicts
     svc->panel = std::make_unique<noescape::network::PanelClient>(url, secret, pin);
     noescape::minecraft::MonitorOptions mo;
+    svc->forensics = noescape::minecraft::CreateSystemForensicsProvider();
+    mo.forensics = svc->forensics.get();
     if (policy_profile) mo.policyProfile = policy_profile;
     svc->monitor = std::make_unique<noescape::minecraft::MinecraftMonitor>(svc->matcher, mo);
     noescape::minecraft::ReporterOptions ro;
@@ -445,7 +449,7 @@ int NoEscape_ReportExternalDetection(const char* type_name, uint32_t severity, c
     if (!e || !type_name) return 1;
     using noescape::core::DetectionType;
     DetectionType t = DetectionType::UNKNOWN;
-    for (uint32_t i = 0; i <= static_cast<uint32_t>(DetectionType::MINECRAFT_COVERAGE_GAP); ++i) {
+    for (uint32_t i = 0; i <= static_cast<uint32_t>(DetectionType::MINECRAFT_FORENSIC_ARTIFACT); ++i) {
         auto cand = static_cast<DetectionType>(i);
         if (std::string(noescape::core::DetectionEvent::TypeToString(cand)) == type_name) { t = cand; break; }
     }
