@@ -314,9 +314,13 @@ TEST(Signatures, HeapDataIsNotSignatureEvidence) {
     // Heap memory holds arbitrary runtime data (chat text, file names) and freed blocks keep
     // their bytes. Linux skips the non-executable "[heap]" for signatures; Windows heap
     // regions are unnamed and used to be scanned, so a heap string matched DMA_TOOL rules.
-    char* buf = static_cast<char*>(std::malloc(128));
+    // Above glibc's tcache limit (1032 bytes): the main thread's tcache can hand back a small
+    // chunk that another thread allocated in its own arena (an anonymous mapping, not "[heap]"),
+    // whereas a larger request is served by the main arena, i.e. the "[heap]" mapping.
+    constexpr size_t kSize = 2048;
+    char* buf = static_cast<char*>(std::malloc(kSize));
     ASSERT_TRUE(buf != nullptr);
-    std::memset(buf, 0, 128);
+    std::memset(buf, 0, kSize);
     std::memcpy(buf + 32, "VMMDLL", 6);
     std::memcpy(buf + 80, "LC_MEM", 6);
 
@@ -330,7 +334,7 @@ TEST(Signatures, HeapDataIsNotSignatureEvidence) {
             matchedHeapBuffer = true;
         }
     }
-    std::memset(buf, 0, 128);
+    std::memset(buf, 0, kSize);
     std::free(buf);
     ASSERT_FALSE(matchedHeapBuffer);
 }
