@@ -107,12 +107,14 @@ set(CORE_SOURCES
     src/minecraft/jar_inspector.cpp
     src/minecraft/session.cpp
     src/minecraft/monitor.cpp
+    src/minecraft/class_watch.cpp
     src/sdk/noescape_sdk.cpp
     src/sdk/auto_init.cpp
 )
 
 # Static Library Target (libnoescape.a / noescape_static.lib)
 add_library(noescape_core STATIC ${CORE_SOURCES})
+set_target_properties(noescape_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # Consumers of the static library must not see __declspec(dllimport) on the C API
 target_compile_definitions(noescape_core PUBLIC NOESCAPE_STATIC)
 if(WIN32)
@@ -184,6 +186,7 @@ if(NOESCAPE_BUILD_TESTS)
         tests/test_minecraft_signatures.cpp
         tests/test_minecraft_jar.cpp
         tests/test_minecraft_monitor.cpp
+        tests/test_minecraft_classwatch.cpp
     )
 
     add_executable(noescape_tests ${TEST_SOURCES})
@@ -200,4 +203,19 @@ if(NOESCAPE_BUILD_TESTS)
 
     enable_testing()
     add_test(NAME UnifiedNoEscapeTests COMMAND noescape_tests)
+endif()
+
+# JVMTI agent for the Minecraft client JVM (needs a JDK; skipped when jvmti.h is not available)
+find_package(JNI QUIET)
+if(JNI_FOUND AND EXISTS "${JAVA_INCLUDE_PATH}/jvmti.h")
+    add_library(noescape_jvmti SHARED src/minecraft/jvmti_agent.cpp)
+    target_include_directories(noescape_jvmti PRIVATE ${JAVA_INCLUDE_PATH} ${JAVA_INCLUDE_PATH2} include)
+    target_link_libraries(noescape_jvmti PRIVATE noescape_core)
+    set_target_properties(noescape_jvmti PROPERTIES OUTPUT_NAME "noescape_jvmti" POSITION_INDEPENDENT_CODE ON)
+    if(NOT WIN32)
+        target_link_options(noescape_jvmti PRIVATE -Wl,--exclude-libs,ALL)
+    endif()
+    message(STATUS "JVMTI agent enabled (${JAVA_INCLUDE_PATH})")
+else()
+    message(STATUS "JVMTI agent skipped: no JDK headers found")
 endif()

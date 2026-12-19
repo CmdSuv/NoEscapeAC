@@ -1,6 +1,7 @@
 #include "noescape/minecraft/monitor.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <filesystem>
 #include <system_error>
 
@@ -97,6 +98,32 @@ void Flatten(const JarReport& r, const std::string& prefix, uint32_t pid, const 
 }
 
 }  // namespace
+
+std::string ObservationToJson(const Observation& o) {
+    auto esc = [](const std::string& in) {
+        std::string r;
+        for (unsigned char c : in) {
+            switch (c) {
+                case '"': r += "\\\""; break;
+                case '\\': r += "\\\\"; break;
+                case '\n': r += "\\n"; break;
+                case '\r': r += "\\r"; break;
+                case '\t': r += "\\t"; break;
+                default:
+                    if (c < 0x20) { char b[8]; std::snprintf(b, sizeof b, "\\u%04x", c); r += b; }
+                    else r += static_cast<char>(c);
+            }
+        }
+        return r;
+    };
+    std::string j = "{\"type\":\"" + std::string(core::DetectionEvent::TypeToString(o.type)) + "\",\"severity\":" +
+                    std::to_string(static_cast<unsigned>(o.severity)) + ",\"verdict\":\"" + esc(o.verdict) +
+                    "\",\"score\":" + std::to_string(o.score) + ",\"subject\":\"" + esc(o.subject) +
+                    "\",\"summary\":\"" + esc(o.summary) + "\",\"sha256\":\"" + esc(o.sha256) +
+                    "\",\"pid\":" + std::to_string(o.pid) + ",\"key\":\"" + esc(o.key) + "\",\"evidence\":[";
+    for (size_t i = 0; i < o.evidence.size(); ++i) j += (i ? ",\"" : "\"") + esc(o.evidence[i]) + "\"";
+    return j + "]}";
+}
 
 MinecraftMonitor::MinecraftMonitor(const SignatureMatcher& matcher, MonitorOptions opts)
     : matcher_(matcher), opts_(std::move(opts)), inspector_(matcher) {

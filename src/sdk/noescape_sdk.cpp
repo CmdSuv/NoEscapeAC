@@ -373,6 +373,28 @@ void NoEscape_SetHostUsesJit(bool uses_jit) {
     g_host_uses_jit = uses_jit;
 }
 
+int NoEscape_ReportExternalDetection(const char* type_name, uint32_t severity, const char* component,
+                                     const char* details, const char* evidence_hash) {
+    auto e = ActiveEngine();
+    if (!e || !type_name) return 1;
+    using noescape::core::DetectionType;
+    DetectionType t = DetectionType::UNKNOWN;
+    for (uint32_t i = 0; i <= static_cast<uint32_t>(DetectionType::MINECRAFT_COVERAGE_GAP); ++i) {
+        auto cand = static_cast<DetectionType>(i);
+        if (std::string(noescape::core::DetectionEvent::TypeToString(cand)) == type_name) { t = cand; break; }
+    }
+    if (t == DetectionType::UNKNOWN) return 2;
+    noescape::core::DetectionEvent ev;
+    ev.type = t;
+    ev.severity = severity > 5 ? noescape::core::Severity::FATAL_BAN : static_cast<noescape::core::Severity>(severity);
+    ev.component = component ? component : "External";
+    ev.details = details ? details : "";
+    ev.evidence_hash = evidence_hash ? evidence_hash : "";
+    ev.category = noescape::core::DetectionEvent::CategoryFromType(t);
+    e->ProcessDetection(ev);
+    return 0;
+}
+
 void NoEscape_SetViolationCallback(NoEscapeViolationCallback callback) {
     g_callback.store(callback);
 }

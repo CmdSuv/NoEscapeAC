@@ -156,6 +156,12 @@ NOESCAPE_API void NoEscape_EndSession(void);
 NOESCAPE_API void NoEscape_BeginMatch(const char* match_id);
 NOESCAPE_API void NoEscape_EndMatch(void);
 
+// Reports a detection found by an embedding component (e.g. the JVMTI agent) into the running engine.
+// `type_name` is a DetectionType name such as "MINECRAFT_CHEAT_CLIENT"; unknown names are ignored.
+// `severity`: 0=INFO..5=FATAL_BAN. Returns 0 when delivered, non-zero when no engine is active.
+NOESCAPE_API int NoEscape_ReportExternalDetection(const char* type_name, uint32_t severity, const char* component,
+                                                  const char* details, const char* evidence_hash);
+
 // Production Configuration Validation (Release 1.4)
 // Validates an anti-cheat configuration. Returns 0 if valid, non-zero error code if invalid.
 NOESCAPE_API int NoEscape_ValidateConfig(const NoEscapeConfig* config, char* error_buf, size_t error_buf_size);
