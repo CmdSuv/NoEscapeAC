@@ -143,6 +143,46 @@ TEST(Memory, TableIntegrityAndModuleStomping) {
 #endif
 }
 
+TEST(Memory, DataImportBindingIsNotATableHook) {
+#if defined(_WIN32)
+    // A data import binds its IAT slot to a variable in the exporting module's data section:
+    // a non-executable target that is nonetheless genuine. MinGW binaries import msvcrt's
+    // _fmode / _commode / __initenv this way, and each used to be reported as a CRITICAL hook.
+    HMODULE msvcrt = LoadLibraryA("msvcrt.dll");
+    ASSERT_TRUE(msvcrt != nullptr);
+    const auto fmode = reinterpret_cast<uintptr_t>(GetProcAddress(msvcrt, "_fmode"));
+    const auto commode = reinterpret_cast<uintptr_t>(GetProcAddress(msvcrt, "_commode"));
+    ASSERT_TRUE(fmode != 0);
+    ASSERT_TRUE(commode != 0 && commode != fmode);
+
+    MEMORY_BASIC_INFORMATION mbi{};
+    ASSERT_TRUE(VirtualQuery(reinterpret_cast<LPCVOID>(fmode), &mbi, sizeof(mbi)) != 0);
+    const DWORD exec = PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    ASSERT_EQ(mbi.Protect & exec, 0u); // exercises the non-executable branch
+
+    uintptr_t slot = 0;
+    const auto slotAddr = reinterpret_cast<uintptr_t>(&slot);
+    auto& unhooker = Unhooker::Instance();
+
+    // 1. The slot holds exactly the export the loader resolves -> clean
+    ASSERT_FALSE(unhooker.InspectTableEntry("PE_IAT", "msvcrt.dll!_fmode", slotAddr, fmode, "msvcrt.dll").has_value());
+
+    // 2. Same slot pointing at another export's variable -> still a redirect
+    auto swapped = unhooker.InspectTableEntry("PE_IAT", "msvcrt.dll!_fmode", slotAddr, commode, "msvcrt.dll");
+    ASSERT_TRUE(swapped.has_value());
+    ASSERT_EQ(swapped->type, DetectionType::IAT_GOT_HOOK_DETECTED);
+
+    // 3. Slot redirected to a forged variable in private memory -> still a redirect
+    std::vector<int> forged(64, 0);
+    auto forgedEv = unhooker.InspectTableEntry("PE_IAT", "msvcrt.dll!_fmode", slotAddr,
+                                               reinterpret_cast<uintptr_t>(forged.data()), "msvcrt.dll");
+    ASSERT_TRUE(forgedEv.has_value());
+    ASSERT_NE(forgedEv->details.find("non-executable"), std::string::npos);
+
+    FreeLibrary(msvcrt);
+#endif
+}
+
 TEST(Memory, ThreadProvenanceAndLiveSignalContext) {
     auto threads = MemoryScanner::Instance().QueryActiveThreads();
     ASSERT_FALSE(threads.empty());

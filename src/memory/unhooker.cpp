@@ -58,6 +58,23 @@ bool IsReadableAddress(uintptr_t target, size_t len = sizeof(uintptr_t)) {
 #endif
 }
 
+#if defined(_WIN32)
+// True if `target` is exactly what the loader binds `symbol` of `module` to. GetProcAddress
+// follows export forwarders and returns data exports (msvcrt's _fmode, _commode, __initenv)
+// as well as functions. The table walkers name symbols "module!symbol"; only the part after
+// the '!' is the export name.
+bool IsGenuineExportBinding(const std::string& module, const std::string& symbol, uintptr_t target) {
+    if (module.empty() || symbol.empty() || target == 0) return false;
+    const size_t bang = symbol.rfind('!');
+    const std::string exportName = (bang == std::string::npos) ? symbol : symbol.substr(bang + 1);
+    if (exportName.empty()) return false;
+    HMODULE exporter = GetModuleHandleA(module.c_str());
+    if (!exporter) return false;
+    FARPROC proc = GetProcAddress(exporter, exportName.c_str());
+    return proc && reinterpret_cast<uintptr_t>(proc) == target;
+}
+#endif
+
 std::string BaseNameOf(const std::string& p) {
     size_t s = p.find_last_of("/\\");
     return s == std::string::npos ? p : p.substr(s + 1);
@@ -572,6 +589,15 @@ std::optional<core::DetectionEvent> Unhooker::InspectTableEntry(
                                  r.pathname.rfind("/memfd:", 0) != 0;
 #endif
             if (!r.executable) {
+#if defined(_WIN32)
+                // A data import (msvcrt's _fmode, _commode, __initenv...) binds its slot to a
+                // variable in the exporting module's data section, so a non-executable target is
+                // expected there. Accept it only when it is exactly the export the loader
+                // resolves, inside an image.
+                if (r.is_backed_by_file && IsGenuineExportBinding(expected_module, symbol_name, resolved_target)) {
+                    return std::nullopt;
+                }
+#endif
                 core::DetectionEvent ev;
                 ev.type = core::DetectionType::IAT_GOT_HOOK_DETECTED;
                 ev.severity = core::Severity::CRITICAL;
@@ -642,12 +668,8 @@ std::optional<core::DetectionEvent> Unhooker::InspectTableEntry(
 
 #if defined(_WIN32)
                 // If GetProcAddress on expected module points directly to resolved target, it is a genuine OS export forwarder
-                HMODULE hExp = GetModuleHandleA(expMod.c_str());
-                if (hExp && !symbol_name.empty()) {
-                    FARPROC proc = GetProcAddress(hExp, symbol_name.c_str());
-                    if (proc && reinterpret_cast<uintptr_t>(proc) == resolved_target) {
-                        return std::nullopt;
-                    }
+                if (IsGenuineExportBinding(expMod, symbol_name, resolved_target)) {
+                    return std::nullopt;
                 }
 #endif
 
