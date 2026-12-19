@@ -177,6 +177,14 @@ if(NOESCAPE_BUILD_TESTS)
 
     add_executable(noescape_tests ${TEST_SOURCES})
     target_link_libraries(noescape_tests PRIVATE noescape_core)
+    if(WIN32)
+        # tests/crash_reporter.hpp: symbolized stack traces when a test crashes
+        target_link_libraries(noescape_tests PRIVATE dbghelp)
+    endif()
+    if(MSVC)
+        # PDB with public symbols for the crash reporter (test executable only)
+        target_link_options(noescape_tests PRIVATE /DEBUG)
+    endif()
     target_compile_definitions(noescape_tests PRIVATE NOESCAPE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
     enable_testing()

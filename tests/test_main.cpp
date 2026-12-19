@@ -1,4 +1,5 @@
 #include "tests/test_framework.hpp"
+#include "tests/crash_reporter.hpp"
 #include <cstdlib>
 
 #if defined(_WIN32)
@@ -6,6 +7,7 @@
 #endif
 
 int main() {
+    noescape::test::InstallCrashReporter();
 #if defined(_WIN32)
     SetEnvironmentVariableA("NOESCAPE_TEST_MODE", "1");
     _putenv("NOESCAPE_TEST_MODE=1");
