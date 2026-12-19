@@ -14,6 +14,7 @@ struct ProcessRecord {
     std::string name;
     std::string path;
     std::string cmdline;
+    std::vector<std::string> argv;  // exact arguments where the OS provides them (Linux); empty on Windows
     bool is_deleted_binary{false};
     bool has_injected_env{false};
     uint32_t granted_access_mask{0};

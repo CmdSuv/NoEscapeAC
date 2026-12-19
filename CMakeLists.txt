@@ -105,6 +105,8 @@ set(CORE_SOURCES
     src/minecraft/zip_reader.cpp
     src/minecraft/class_parser.cpp
     src/minecraft/jar_inspector.cpp
+    src/minecraft/session.cpp
+    src/minecraft/monitor.cpp
     src/sdk/noescape_sdk.cpp
     src/sdk/auto_init.cpp
 )
@@ -181,6 +183,7 @@ if(NOESCAPE_BUILD_TESTS)
         tests/test_audit_hardening_v1_5.cpp
         tests/test_minecraft_signatures.cpp
         tests/test_minecraft_jar.cpp
+        tests/test_minecraft_monitor.cpp
     )
 
     add_executable(noescape_tests ${TEST_SOURCES})
