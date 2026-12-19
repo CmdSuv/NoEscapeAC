@@ -23,7 +23,8 @@ option(NOESCAPE_WERROR "Treat warnings as errors (CI only; breaks on newer toolc
 option(NOESCAPE_BUILD_TESTS "Build the noescape_tests unit test suite" ON)
 # Optimization & Compiler Flags
 if(WIN32)
-    add_compile_definitions(_WIN32_WINNT=0x0A00 WINVER=0x0A00)
+    # NOMINMAX: <windows.h> otherwise defines min/max macros that break std::min / std::max under MSVC
+    add_compile_definitions(_WIN32_WINNT=0x0A00 WINVER=0x0A00 NOMINMAX)
 endif()
 
 if(MSVC)
