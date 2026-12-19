@@ -1,0 +1,138 @@
+#include "tests/test_framework.hpp"
+#include "noescape/minecraft/json.hpp"
+#include "noescape/minecraft/signature_matcher.hpp"
+
+#include <algorithm>
+#include <fstream>
+#include <sstream>
+
+using namespace noescape::minecraft;
+
+namespace {
+
+std::string ReadFile(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) throw std::runtime_error("cannot open " + path);
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+std::string Join(const std::vector<std::string>& v) {
+    std::string out;
+    for (const auto& s : v) out += (out.empty() ? "" : " ; ") + s;
+    return out;
+}
+
+std::vector<std::string> Sorted(std::vector<std::string> v) {
+    std::sort(v.begin(), v.end());
+    return v;
+}
+
+std::vector<std::string> Strings(const Json& j) {
+    std::vector<std::string> out;
+    for (const Json& v : j.items()) out.push_back(v.toJsString());
+    return out;
+}
+
+// The observable projection shared with the reference implementation (tools/golden_norm.js).
+std::string Project(const ScanResult& r) {
+    std::vector<std::string> findings, rules, shadow, policy, origin;
+    for (const auto& f : r.findings) findings.push_back(f.id + "|" + std::to_string(f.weight));
+    for (const auto& x : r.rules) rules.push_back(x.id + "|" + std::to_string(x.weight));
+    for (const auto& s : r.shadow) shadow.push_back(s.kind + "|" + s.id);
+    for (const auto& p : r.policy) policy.push_back(p.id + "|" + p.group + "|" + p.action);
+    for (const auto& o : r.origin) origin.push_back(o.url + "|" + o.cls + "|" + o.rec.value_or("<null>") + "|" + o.scope.value_or("<null>"));
+    std::ostringstream os;
+    os << "verdict=" << r.verdict << " score=" << r.score << "\n hits=" << Join(Sorted(r.hits)) << "\n findings=" << Join(Sorted(findings))
+       << "\n rules=" << Join(Sorted(rules)) << "\n shadow=" << Join(Sorted(shadow)) << "\n policy=" << Join(Sorted(policy))
+       << "\n origin=" << Join(origin) << "\n notes=" << Join(Sorted(r.notes));
+    return os.str();
+}
+
+std::string ProjectExpected(const Json& e) {
+    std::vector<std::string> origin;
+    for (const Json& o : e["origin"].items()) {
+        const auto& it = o.items();
+        origin.push_back(it[0].toJsString() + "|" + it[1].toJsString() + "|" + (it[2].isNull() ? "<null>" : it[2].toJsString()) + "|" +
+                         (it[3].isNull() ? "<null>" : it[3].toJsString()));
+    }
+    std::ostringstream os;
+    os << "verdict=" << e["verdict"].toJsString() << " score=" << e["score"].toJsString() << "\n hits=" << Join(Sorted(Strings(e["hits"])))
+       << "\n findings=" << Join(Sorted(Strings(e["findings"]))) << "\n rules=" << Join(Sorted(Strings(e["rules"])))
+       << "\n shadow=" << Join(Sorted(Strings(e["shadow"]))) << "\n policy=" << Join(Sorted(Strings(e["policy"]))) << "\n origin=" << Join(origin)
+       << "\n notes=" << Join(Sorted(Strings(e["notes"])));
+    return os.str();
+}
+
+const SignatureMatcher& Catalog() {
+    static SignatureMatcher m = [] {
+        SignatureMatcher x;
+        std::string err;
+        if (!x.LoadFile(std::string(NOESCAPE_SOURCE_DIR) + "/data/minecraft/craftlime_signatures.v3.0.0.json", &err)) {
+            throw std::runtime_error("catalog: " + err);
+        }
+        return x;
+    }();
+    return m;
+}
+
+} // namespace
+
+TEST(MinecraftSignatures, JsonParserBasics) {
+    Json j;
+    std::string err;
+    ASSERT_TRUE(Json::Parse(R"({"a":[1,2.5,-3e2,"x\u00e9\ud83d\ude00"],"b":{"c":null,"d":true},"a":7})", j, &err));
+    ASSERT_EQ(j.members().size(), static_cast<size_t>(2));
+    ASSERT_EQ(j.members()[0].first, std::string("a"));
+    ASSERT_EQ(j["a"].asNumber(), 7.0);  // repeated key: first position, last value
+    ASSERT_TRUE(j["b"]["d"].asBool());
+    ASSERT_TRUE(j["b"]["c"].isNull());
+    ASSERT_TRUE(j["zzz"].isNull());
+    Json k;
+    ASSERT_TRUE(Json::Parse(R"(["x\u00e9\ud83d\ude00"])", k, &err));
+    ASSERT_EQ(k.items()[0].asString(), std::string("x\xC3\xA9\xF0\x9F\x98\x80"));
+    for (const char* bad : {"{", "[1,]", "{\"a\" 1}", "\"abc", "[1] x", "tru", "{\"a\":01x}"}) {
+        Json b;
+        ASSERT_FALSE(Json::Parse(bad, b, nullptr));
+    }
+}
+
+TEST(MinecraftSignatures, TextPrimitives) {
+    ASSERT_EQ(Canon("Auto-Anchor"), std::string("autoanchor"));
+    ASSERT_EQ(Canon("auto_anchor"), std::string("autoanchor"));
+    auto t = Tokens("HTTPServer");
+    ASSERT_EQ(Join(t), std::string("http ; server"));
+    ASSERT_EQ(Join(Tokens("autoAnchor")), std::string("auto ; anchor"));
+    ASSERT_EQ(Join(Tokens("Vape-V3")), std::string("vape ; v ; 3"));
+    ASSERT_EQ(Join(Tokens("ScaffoldingBlock")), std::string("scaffolding ; block"));
+}
+
+TEST(MinecraftSignatures, CatalogLoads) {
+    const SignatureMatcher& m = Catalog();
+    ASSERT_TRUE(m.loaded());
+    ASSERT_EQ(m.version(), std::string("3.0.0"));
+    ASSERT_EQ(m.recordCount(), static_cast<size_t>(1476));
+}
+
+// 1602 vectors generated by the reference matcher: the C++ port must agree on every observable output.
+TEST(MinecraftSignatures, GoldenConformance) {
+    const SignatureMatcher& m = Catalog();
+    Json golden;
+    std::string err;
+    ASSERT_TRUE(Json::Parse(ReadFile(std::string(NOESCAPE_SOURCE_DIR) + "/tests/data/minecraft/golden.json"), golden, &err));
+    const auto& cases = golden["cases"].items();
+    ASSERT_EQ(cases.size(), static_cast<size_t>(1602));
+    std::string failures;
+    size_t failed = 0;
+    for (const Json& c : cases) {
+        ScanTarget target = ScanTarget::FromJson(c["target"]);
+        std::string profile = c["profile"].isString() ? c["profile"].asString() : "";
+        std::string got = Project(m.Scan(target, profile));
+        std::string want = ProjectExpected(c["expected"]);
+        if (got != want) {
+            if (++failed <= 5) failures += "\n[" + c["id"].toJsString() + "]\n want: " + want + "\n got:  " + got + "\n";
+        }
+    }
+    if (failed) throw std::runtime_error(std::to_string(failed) + " golden cases differ:" + failures);
+}

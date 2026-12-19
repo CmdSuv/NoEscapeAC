@@ -1,0 +1,4033 @@
+{
+ "meta": {
+  "schema": "craftlime-sig/3",
+  "version": "3.0.0",
+  "base": "2.1.0-craftlime-normalized",
+  "build_date": "2026-12-02",
+  "canonical_form": "lowercase; remove every character outside [a-z0-9]",
+  "tokenization": "split on non-alphanumerics and camelCase boundaries; join 1-4 consecutive tokens; compare to canonical value",
+  "counts_by_type": {
+   "client_identity": 302,
+   "client_path": 80,
+   "module_high": 197,
+   "module_contextual": 118,
+   "common_word": 29,
+   "restricted_mod": 62,
+   "cluster_term": 33,
+   "domain_cheat": 91,
+   "domain_forum": 12,
+   "domain_alt": 4,
+   "domain_tool": 4,
+   "origin_trusted": 50,
+   "origin_standard": 23,
+   "origin_suspicious": 34,
+   "origin_weak": 19,
+   "origin_quarantine": 5,
+   "obfuscator_marker": 35,
+   "api_jvm": 36,
+   "api_native": 41,
+   "malware_marker": 85,
+   "anti_forensic_cmd": 16,
+   "jvm_arg": 19,
+   "manifest_attr": 7,
+   "macro_process": 44,
+   "hardware_app": 17,
+   "injector_tool": 7,
+   "memory_tool": 2,
+   "re_tool": 12,
+   "remote_access_tool": 12,
+   "anti_forensic_tool": 7,
+   "vulnerable_driver": 7,
+   "pe_section": 17,
+   "dotnet_obfuscator": 9,
+   "usb_vid": 6,
+   "resourcepack_shader": 1,
+   "javaw_expected_module": 22,
+   "javaw_benign_injected_module": 8,
+   "javaw_agent_module": 3
+  },
+  "counts_by_status": {
+   "active": 1407,
+   "candidate": 64,
+   "quarantine": 5
+  },
+  "records_total": 1476,
+  "active_detection_signatures": 1238,
+  "v2_1_comparable_active": 1153,
+  "v2_1_comparable_total_incl_candidates": 1174,
+  "v2_1_comparable_definition": "same 14-section union as v2.1 DB_META.active_signature_definition (v2.1 value: 1079), counted over v3.0 records",
+  "active_detection_signature_definition": "records with status=active and a detection type (see scoring/ENGINE_CONTRACT); allowlists, trusted origins and quarantined records excluded",
+  "provenance_note": "origin missing => carried from v2.0/v2.1; origin \"3.0\" => added in v3.0 by the author without a live sample set. conf=medium => status=candidate (shadow mode)."
+ },
+ "types": {
+  "client_identity": {
+   "tier": "STRICT",
+   "match": "token_ngram",
+   "weight": 100,
+   "canonical": true,
+   "scope": [
+    "jar_name",
+    "file_name",
+    "class_path",
+    "manifest",
+    "mod_id",
+    "string_constant",
+    "process_name"
+   ],
+   "desc": "Cheat istemcisi kimliği (ad, jar adı, mod kimliği). Tek isabet = kanıt düzeyi."
+  },
+  "client_path": {
+   "tier": "STRICT",
+   "match": "path_segment",
+   "weight": 100,
+   "scope": [
+    "class_path",
+    "resource_path"
+   ],
+   "desc": "Cheat istemcisi paket/yol kaydı. \"/\" ile biter, segment sınırlıdır."
+  },
+  "module_high": {
+   "tier": "HIGH",
+   "match": "token_ngram",
+   "weight": 40,
+   "canonical": true,
+   "scope": [
+    "string_constant",
+    "class_path",
+    "mixin_config",
+    "module_registry"
+   ],
+   "desc": "Yüksek sinyalli modül adı (istemci kimliği değil)."
+  },
+  "module_contextual": {
+   "tier": "CONTEXTUAL",
+   "match": "token_ngram",
+   "weight": 10,
+   "minDistinct": 2,
+   "canonical": true,
+   "scope": [
+    "string_constant",
+    "class_path"
+   ],
+   "desc": "Bağlamsal modül adı: aynı jar içinde en az 2 farklı isabet gerekir."
+  },
+  "common_word": {
+   "tier": "COMMON",
+   "match": "exact_constant",
+   "weight": 5,
+   "minDistinct": 3,
+   "requiresNonCommon": true,
+   "canonical": true,
+   "scope": [
+    "string_constant"
+   ],
+   "desc": "Yaygın kelime: yalnızca string sabitinin TAMAMI olarak geçerse sayılır; en az 3 farklı terim + 1 yaygın olmayan sinyal."
+  },
+  "restricted_mod": {
+   "tier": "POLICY",
+   "match": "token_ngram",
+   "weight": 0,
+   "policyDriven": true,
+   "canonical": true,
+   "scope": [
+    "mod_id",
+    "jar_name",
+    "manifest"
+   ],
+   "desc": "Politika bağımlı mod. Karar policy.groups + policy.profiles ile verilir."
+  },
+  "cluster_term": {
+   "tier": "CLUSTER",
+   "match": "exact_constant",
+   "weight": 0,
+   "clusterDriven": true,
+   "canonical": true,
+   "scope": [
+    "string_constant"
+   ],
+   "desc": "Birlikte geçince anlam kazanan ayar/mod terimi; tek başına etkisiz. Küme eşiği rules içinde."
+  },
+  "domain_cheat": {
+   "tier": "DOMAIN",
+   "match": "host_suffix",
+   "weight": 60,
+   "scope": [
+    "browser_history",
+    "zone_identifier",
+    "string_constant_url",
+    "dns_cache"
+   ],
+   "desc": "Cheat istemcisi alan adı."
+  },
+  "domain_forum": {
+   "tier": "DOMAIN",
+   "match": "host_suffix",
+   "weight": 5,
+   "cap": 10,
+   "scope": [
+    "browser_history",
+    "zone_identifier",
+    "string_constant_url",
+    "dns_cache"
+   ],
+   "desc": "Cheat/sızıntı forumu: ziyaret tek başına kanıt değildir."
+  },
+  "domain_alt": {
+   "tier": "DOMAIN",
+   "match": "host_suffix",
+   "weight": 15,
+   "policyDriven": true,
+   "scope": [
+    "browser_history",
+    "zone_identifier",
+    "string_constant_url",
+    "dns_cache"
+   ],
+   "desc": "Alt hesap servisi (politika bağımlı)."
+  },
+  "domain_tool": {
+   "tier": "DOMAIN",
+   "match": "host_suffix",
+   "weight": 15,
+   "scope": [
+    "browser_history",
+    "zone_identifier",
+    "string_constant_url",
+    "dns_cache"
+   ],
+   "desc": "Makro/genel cheat aracı sitesi."
+  },
+  "origin_trusted": {
+   "tier": "ORIGIN",
+   "match": "host_suffix",
+   "weight": -20,
+   "effect": "reduce_origin_only",
+   "scope": [
+    "zone_identifier"
+   ],
+   "desc": "Güvenilir indirme kaynağı. Yalnızca origin_* skorunu düşürür; isim isabetlerini asla düşürmez."
+  },
+  "origin_standard": {
+   "tier": "ORIGIN",
+   "match": "host_suffix",
+   "weight": 0,
+   "scope": [
+    "network_destination"
+   ],
+   "desc": "Mojang/Microsoft standart uç noktaları. İndirme kaynağı güveni DEĞİLDİR."
+  },
+  "origin_suspicious": {
+   "tier": "ORIGIN",
+   "match": "host_suffix",
+   "weight": 20,
+   "cap": 40,
+   "scope": [
+    "zone_identifier",
+    "string_constant_url"
+   ],
+   "desc": "Şüpheli doğrulanmamış indirme kaynağı."
+  },
+  "origin_weak": {
+   "tier": "ORIGIN",
+   "match": "host_suffix",
+   "weight": 5,
+   "cap": 10,
+   "scope": [
+    "zone_identifier"
+   ],
+   "desc": "Zayıf kaynak: meşru jar da buradan gelebilir; yalnızca başka sinyalle birlikte anlamlı."
+  },
+  "origin_quarantine": {
+   "tier": "ORIGIN",
+   "match": "host_suffix",
+   "weight": 0,
+   "status": "quarantine",
+   "scope": [
+    "zone_identifier"
+   ],
+   "desc": "Doğrulanamayan alan adları: güvenilir sayılmaz."
+  },
+  "obfuscator_marker": {
+   "tier": "MARKER",
+   "match": "token_exact",
+   "weight": 3,
+   "cap": 9,
+   "scope": [
+    "manifest",
+    "resource_path",
+    "class_path_prefix"
+   ],
+   "desc": "Obfuscator izi: tek başına sonuç doğurmaz."
+  },
+  "api_jvm": {
+   "tier": "API",
+   "match": "api_ref",
+   "weightBy": "sev",
+   "cap": 30,
+   "scope": [
+    "class_constant_pool"
+   ],
+   "desc": "JVM API referansı. Şiddet, tek isabetin alt sınırıdır; yükseltme yalnızca rules ile."
+  },
+  "api_native": {
+   "tier": "API",
+   "match": "symbol_aw",
+   "weightBy": "sev",
+   "cap": 30,
+   "scope": [
+    "pe_imports",
+    "elf_dynsym",
+    "exported_symbols"
+   ],
+   "desc": "Native sembol (import/export). Win32 A/W soneki tolere edilir."
+  },
+  "malware_marker": {
+   "tier": "MALWARE",
+   "match": "literal_ci",
+   "weightBy": "sev",
+   "scope": [
+    "string_constant",
+    "resource",
+    "script_text"
+   ],
+   "desc": "Zararlı yazılım/sızdırma/kalıcılık belirteci (büyük/küçük harf duyarsız literal)."
+  },
+  "anti_forensic_cmd": {
+   "tier": "MALWARE",
+   "match": "literal_ci",
+   "weightBy": "sev",
+   "scope": [
+    "string_constant",
+    "script_text",
+    "cmdline",
+    "shell_history"
+   ],
+   "desc": "İz silme/kanıt yok etme komutu."
+  },
+  "jvm_arg": {
+   "tier": "LAUNCH",
+   "match": "arg_prefix",
+   "weightBy": "sev",
+   "scope": [
+    "process_cmdline",
+    "launcher_profile",
+    "jvm_args"
+   ],
+   "desc": "JVM başlatma argümanı (agent/enjeksiyon)."
+  },
+  "manifest_attr": {
+   "tier": "LAUNCH",
+   "match": "attr_name",
+   "weightBy": "sev",
+   "scope": [
+    "manifest"
+   ],
+   "desc": "META-INF/MANIFEST.MF özniteliği (Java agent)."
+  },
+  "macro_process": {
+   "tier": "TOOL",
+   "match": "process_exact",
+   "weight": 30,
+   "scope": [
+    "running_processes",
+    "prefetch",
+    "amcache",
+    "installed_programs"
+   ],
+   "desc": "Makro/autoclicker süreci."
+  },
+  "hardware_app": {
+   "tier": "TOOL",
+   "match": "process_exact",
+   "weight": 0,
+   "scope": [
+    "running_processes",
+    "installed_programs"
+   ],
+   "desc": "Donanım ayar yazılımı: varlık INFO; makro/profil içeriği bulunursa yükselt."
+  },
+  "injector_tool": {
+   "tier": "TOOL",
+   "match": "token_ngram",
+   "weight": 80,
+   "scope": [
+    "process_name",
+    "file_name",
+    "prefetch",
+    "amcache",
+    "jar_name"
+   ],
+   "desc": "DLL enjektörü / sürücü eşleyici."
+  },
+  "memory_tool": {
+   "tier": "TOOL",
+   "match": "token_ngram",
+   "weight": 40,
+   "scope": [
+    "process_name",
+    "file_name",
+    "prefetch",
+    "amcache"
+   ],
+   "desc": "Bellek tarama/değiştirme aracı."
+  },
+  "re_tool": {
+   "tier": "TOOL",
+   "match": "token_ngram",
+   "weight": 3,
+   "cap": 6,
+   "scope": [
+    "process_name",
+    "file_name",
+    "prefetch",
+    "amcache"
+   ],
+   "desc": "Tersine mühendislik/hata ayıklama aracı (geliştiriciler de kullanır; bilgi amaçlı)."
+  },
+  "remote_access_tool": {
+   "tier": "TOOL",
+   "match": "token_ngram",
+   "weight": 0,
+   "scope": [
+    "process_name",
+    "file_name",
+    "prefetch",
+    "amcache",
+    "installed_programs"
+   ],
+   "desc": "Uzaktan erişim aracı. SS sırasında personel de kullanır; yalnızca bilgi."
+  },
+  "anti_forensic_tool": {
+   "tier": "TOOL",
+   "match": "token_ngram",
+   "weight": 20,
+   "scope": [
+    "process_name",
+    "file_name",
+    "prefetch",
+    "amcache"
+   ],
+   "desc": "İz temizleme aracı. Son 24 saatte çalıştıysa rules ile yükselir."
+  },
+  "vulnerable_driver": {
+   "tier": "TOOL",
+   "match": "file_exact",
+   "weight": 20,
+   "scope": [
+    "file_name",
+    "service_name",
+    "loaded_drivers"
+   ],
+   "desc": "Çekirdek cheat'lerin kötüye kullandığı sürücü (meşru yazılımlar da kullanır)."
+  },
+  "pe_section": {
+   "tier": "PACKER",
+   "match": "section_exact",
+   "weight": 8,
+   "scope": [
+    "pe_section_names"
+   ],
+   "desc": "Paketleyici/koruyucu PE bölüm adı."
+  },
+  "dotnet_obfuscator": {
+   "tier": "PACKER",
+   "match": "literal_ci",
+   "weight": 3,
+   "cap": 9,
+   "scope": [
+    "pe_strings",
+    "dotnet_metadata"
+   ],
+   "desc": ".NET obfuscator izi (cheat yükleyicileri sıklıkla C#)."
+  },
+  "usb_vid": {
+   "tier": "HARDWARE",
+   "match": "vid_exact",
+   "weight": 3,
+   "scope": [
+    "usb_enum"
+   ],
+   "desc": "Mikrodenetleyici USB satıcı kimliği (bilgi amaçlı)."
+  },
+  "resourcepack_shader": {
+   "tier": "RESOURCEPACK",
+   "match": "path_prefix",
+   "weight": 15,
+   "scope": [
+    "resourcepack_path"
+   ],
+   "desc": "Çekirdek shader geçersiz kılma (xray/wallhack yolu)."
+  },
+  "javaw_expected_module": {
+   "tier": "ALLOW",
+   "match": "module_exact",
+   "weight": 0,
+   "effect": "allowlist",
+   "scope": [
+    "javaw_modules"
+   ],
+   "desc": "javaw.exe içinde beklenen modül."
+  },
+  "javaw_benign_injected_module": {
+   "tier": "ALLOW",
+   "match": "module_exact",
+   "weight": 0,
+   "effect": "allowlist",
+   "scope": [
+    "javaw_modules"
+   ],
+   "desc": "javaw.exe içine meşru olarak enjekte edilen (overlay/sürücü) modül."
+  },
+  "javaw_agent_module": {
+   "tier": "LAUNCH",
+   "match": "module_exact",
+   "weightBy": "sev",
+   "scope": [
+    "javaw_modules"
+   ],
+   "desc": "javaw.exe içinde yüklüyse agent/debug çalıştığını gösteren modül."
+  }
+ },
+ "scoring": {
+  "severityWeights": {
+   "LOW": 2,
+   "MEDIUM": 8,
+   "HIGH": 25,
+   "CRITICAL": 60
+  },
+  "ruleWeights": {
+   "MEDIUM": 15,
+   "HIGH": 50,
+   "CRITICAL": 100
+  },
+  "policyFlagWeight": 40,
+  "verdicts": [
+   {
+    "min": 100,
+    "name": "EVIDENCE"
+   },
+   {
+    "min": 40,
+    "name": "REVIEW"
+   },
+   {
+    "min": 10,
+    "name": "NOTE"
+   },
+   {
+    "min": 0,
+    "name": "CLEAN"
+   }
+  ],
+  "rules_of_thumb": [
+   "status=candidate kayıtlar ve kurallar gölge moddadır: loglanır, ağırlığı 0 sayılır.",
+   "status=quarantine kayıtlar hiç eşleştirilmez.",
+   "known-good hash doğrulanmış jar/ikili için isim/API skoru hesaplanmaz.",
+   "origin_trusted yalnızca origin_* skorunu düşürür.",
+   "type başına cap, aynı türden çok sayıda zayıf isabetin toplanmasını önler.",
+   "Tüm ağırlıklar başlangıç değeridir; gerçek örneklemle kalibre edin."
+  ]
+ },
+ "rules": [
+  {
+   "id": "injector_dll",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Enjeksiyon: OpenProcess + VirtualAllocEx + WriteProcessMemory + uzak iş parçacığı",
+   "all": [
+    [
+     "rec:api_native:openprocess"
+    ],
+    [
+     "rec:api_native:virtualallocex"
+    ],
+    [
+     "rec:api_native:writeprocessmemory"
+    ],
+    [
+     "rec:api_native:createremotethread",
+     "rec:api_native:ntcreatethreadex"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "external_cheat",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Harici cheat: süreç belleği okuma + giriş enjeksiyonu",
+   "all": [
+    [
+     "rec:api_native:openprocess"
+    ],
+    [
+     "rec:api_native:readprocessmemory"
+    ],
+    [
+     "rec:api_native:setcursorpos",
+     "rec:api_native:mouse_event",
+     "rec:api_native:sendinput"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "internal_cheat_overlay",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Dahili cheat: inline hook + swap-buffers kancası + ImGui",
+   "all": [
+    [
+     "rec:api_native:minhook",
+     "rec:api_native:mh_createhook",
+     "rec:api_native:detourattach"
+    ],
+    [
+     "rec:api_native:wglswapbuffers",
+     "rec:api_native:glxswapbuffers",
+     "rec:api_native:eglswapbuffers"
+    ],
+    [
+     "rec:api_native:imgui"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "jvm_attach_native",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Çalışan JVM'e native bağlanma + JVMTI/agent giriş noktası",
+   "all": [
+    [
+     "rec:api_native:jni_getcreatedjavavms"
+    ],
+    [
+     "rec:api_native:jvmti",
+     "rec:api_native:agent_onload",
+     "rec:api_native:agent_onattach"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "native_autoclicker_win",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Win32 autoclicker: tuş durumu okuma + sentetik fare girişi",
+   "all": [
+    [
+     "rec:api_native:getasynckeystate",
+     "rec:api_native:getkeystate"
+    ],
+    [
+     "rec:api_native:mouse_event",
+     "rec:api_native:sendinput"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "native_autoclicker_linux",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Linux sentetik fare/klavye girişi",
+   "all": [
+    [
+     "rec:api_native:uinput",
+     "rec:api_native:xtestfakebuttonevent"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "keylogger_exfil",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Klavye kancası + ağ/sızdırma",
+   "all": [
+    [
+     "rec:api_native:setwindowshookex"
+    ],
+    [
+     "rec:api_native:internetopen",
+     "rec:api_native:winhttpopen",
+     "rec:api_native:urldownloadtofile",
+     "tag:exfil"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "credential_stealer",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "DPAPI çözme + kimlik bilgisi hedef yolu",
+   "all": [
+    [
+     "rec:api_native:cryptunprotectdata"
+    ],
+    [
+     "tag:target"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "stealer_exfil",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Hedef yolu/belirteç + sızdırma uç noktası",
+   "all": [
+    [
+     "tag:target"
+    ],
+    [
+     "tag:exfil"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "jvm_dropper",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Dinamik sınıf yükleme + çözme + şüpheli kaynak/zararlı işaret",
+   "all": [
+    [
+     "rec:api_jvm:java/net/urlclassloader",
+     "rec:api_jvm:java/lang/classloader.defineclass",
+     "rec:api_jvm:java/lang/invoke/methodhandles$lookup.defineclass"
+    ],
+    [
+     "rec:api_jvm:java/util/base64$decoder",
+     "rec:api_jvm:javax/crypto/cipher"
+    ],
+    [
+     "type:origin_suspicious",
+     "type:malware_marker"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "jvm_command_exec",
+   "sev": "CRITICAL",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Süreç başlatma + zararlı komut dizesi",
+   "all": [
+    [
+     "rec:api_jvm:java/lang/runtime.exec",
+     "rec:api_jvm:java/lang/processbuilder"
+    ],
+    [
+     "tag:exec"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "java_autoclicker",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Java autoclicker: Robot + fare düğmesi/global kanca",
+   "all": [
+    [
+     "rec:api_jvm:java/awt/robot"
+    ],
+    [
+     "rec:api_jvm:org/lwjgl/glfw/glfw.glfwgetmousebutton",
+     "rec:api_jvm:org/jnativehook/globalscreen",
+     "rec:api_jvm:com/github/kwhat/jnativehook/globalscreen",
+     "rec:module_high:jnativehook"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "self_cleanup_cheat",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "Kendini silme modülü + dosya silme çağrısı",
+   "all": [
+    [
+     "rec:api_jvm:java/io/file.deleteonexit",
+     "rec:api_jvm:java/nio/file/files.delete"
+    ],
+    [
+     "rec:module_high:selfdestruct"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "packed_unsigned_binary",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "İmzasız ikili + paketleyici bölümü (VMProtect/Themida/UPX...)",
+   "all": [
+    [
+     "type:pe_section"
+    ],
+    [
+     "fact:unsigned_binary"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "recent_cleaner_execution",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "İz temizleyici araç son 24 saatte çalıştırılmış",
+   "all": [
+    [
+     "type:anti_forensic_tool"
+    ],
+    [
+     "fact:ran_within_24h"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "agent_flag_and_module",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "refs_all",
+   "d": "JVM argümanı agent ister VE javaw içinde instrument.dll yüklü",
+   "all": [
+    [
+     "type:jvm_arg"
+    ],
+    [
+     "rec:javaw_agent_module:instrument.dll"
+    ]
+   ],
+   "status": "active"
+  },
+  {
+   "id": "stripped_identity_mod",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "identity_mismatch_and_tier",
+   "args": {
+    "tiers": [
+     "STRICT",
+     "HIGH"
+    ]
+   },
+   "d": "Popüler mod kimliği iddia eden ama paket/yazarı uyuşmayan jar + STRICT/HIGH isabeti",
+   "status": "active"
+  },
+  {
+   "id": "legit_prefix_misuse",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "check": "exempt_api_misuse",
+   "args": {
+    "minSev": "HIGH"
+   },
+   "d": "LEGIT_JAVA_PREFIXES altındaki sınıf kimliği doğrulanamayan jar içinde HIGH/CRITICAL API sembolü kullanıyor (shade/taklit; muafiyet düşer)",
+   "status": "active"
+  },
+  {
+   "id": "class_under_java_pkg",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "class_under_prefix",
+   "args": {
+    "prefix": "java/"
+   },
+   "d": "Jar içinde java/ altında .class (JVM bu paketi yasaklar; gizleme/loader hilesi)",
+   "status": "active"
+  },
+  {
+   "id": "resource_is_classfile",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "resource_magic",
+   "args": {
+    "magicHex": "cafebabe",
+    "excludeExt": [
+     ".class"
+    ]
+   },
+   "d": ".class olmayan dosya CAFEBABE ile başlıyor: gizlenmiş sınıf (defineClass ile yüklenir)",
+   "status": "active"
+  },
+  {
+   "id": "agent_manifest",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "manifest_attr_any",
+   "args": {
+    "attrs": [
+     "premain-class",
+     "agent-class",
+     "launcher-agent-class"
+    ]
+   },
+   "d": "Mod jar'ı bir Java agent bildiriyor",
+   "status": "active"
+  },
+  {
+   "id": "nested_jar_outside_jij",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "check": "nested_jar_outside",
+   "args": {
+    "allowedPrefixes": [
+     "meta-inf/jars/",
+     "meta-inf/jarjar/"
+    ]
+   },
+   "d": "Jar içinde jar, Fabric jars/ veya (Neo)Forge jarjar/ dışında",
+   "status": "active"
+  },
+  {
+   "id": "embedded_native",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "check": "embedded_binary",
+   "args": {
+    "ext": [
+     ".dll",
+     ".so",
+     ".dylib",
+     ".node"
+    ]
+   },
+   "d": "Mod jar'ı içinde yerel kütüphane (bilinen-iyi hash yoksa incele)",
+   "status": "active"
+  },
+  {
+   "id": "embedded_exec_or_script",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "embedded_binary",
+   "args": {
+    "ext": [
+     ".exe",
+     ".bat",
+     ".cmd",
+     ".ps1",
+     ".vbs",
+     ".scr",
+     ".msi"
+    ]
+   },
+   "d": "Mod jar'ı içinde çalıştırılabilir/betik",
+   "status": "active"
+  },
+  {
+   "id": "zip_path_traversal",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "path_traversal",
+   "d": "Jar girdi adında ../ veya mutlak yol",
+   "status": "active"
+  },
+  {
+   "id": "zip_duplicate_entries",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "check": "duplicate_entries",
+   "d": "Jar içinde aynı ada sahip birden çok girdi (tarayıcıyı yanıltma)",
+   "status": "active"
+  },
+  {
+   "id": "file_magic_mismatch",
+   "sev": "HIGH",
+   "conf": "high",
+   "check": "file_magic_mismatch",
+   "d": "Dosya uzantısı ile içerik imzası uyuşmuyor (jar/png/dll sahteciliği)",
+   "status": "active"
+  },
+  {
+   "id": "mods_folder_non_jar",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "check": "mods_folder_nonjar",
+   "args": {
+    "allowedExt": [
+     ".jar",
+     ".disabled",
+     ".json",
+     ".txt",
+     ".md"
+    ]
+   },
+   "d": "mods klasöründe .jar dışı dosya (dll/exe/bat vb.)",
+   "status": "active"
+  },
+  {
+   "id": "module_category_packages",
+   "sev": "HIGH",
+   "conf": "medium",
+   "check": "path_category_count",
+   "args": {
+    "parents": [
+     "module",
+     "modules",
+     "hacks",
+     "hack"
+    ],
+    "children": [
+     "combat",
+     "movement",
+     "render",
+     "player",
+     "world",
+     "misc",
+     "exploit",
+     "exploits",
+     "fight",
+     "ghost",
+     "visual",
+     "visuals"
+    ],
+    "min": 3
+   },
+   "d": "modules/combat + modules/movement + modules/render... düzeni: cheat istemcisi yapısı",
+   "status": "candidate"
+  },
+  {
+   "id": "setting_class_cluster",
+   "sev": "HIGH",
+   "conf": "medium",
+   "check": "class_name_cluster",
+   "args": {
+    "names": [
+     "booleansetting",
+     "numbersetting",
+     "modesetting",
+     "keybindsetting",
+     "colorsetting",
+     "slidersetting",
+     "stringsetting",
+     "multibooleansetting",
+     "boolsetting",
+     "doublesetting",
+     "floatsetting",
+     "intsetting",
+     "enumsetting"
+    ],
+    "min": 3
+   },
+   "d": "BooleanSetting/NumberSetting/ModeSetting... sınıfları: cheat ayar sistemi",
+   "status": "candidate"
+  },
+  {
+   "id": "event_class_cluster",
+   "sev": "MEDIUM",
+   "conf": "medium",
+   "check": "class_name_cluster",
+   "args": {
+    "names": [
+     "eventupdate",
+     "eventpacket",
+     "packetevent",
+     "updateevent",
+     "render2devent",
+     "render3devent",
+     "eventrender2d",
+     "eventrender3d",
+     "eventmotion",
+     "motionevent",
+     "eventmove",
+     "moveevent",
+     "eventattack",
+     "attackevent",
+     "eventpacketsend",
+     "eventpacketreceive",
+     "packetsendevent",
+     "packetreceiveevent"
+    ],
+    "min": 3
+   },
+   "d": "EventPacket/EventMotion/Render2DEvent... sınıfları: cheat olay veri yolu",
+   "status": "candidate"
+  },
+  {
+   "id": "cluster_anticheat_modes",
+   "sev": "HIGH",
+   "conf": "medium",
+   "check": "cluster_min",
+   "args": {
+    "cluster": "anticheat_modes",
+    "min": 3
+   },
+   "d": "Cheat 'mode' ayarlarında anti-cheat adları birlikte listelenir (örn. NCP, AAC, Verus, Vulcan)",
+   "status": "candidate"
+  },
+  {
+   "id": "cluster_autoclicker_settings",
+   "sev": "HIGH",
+   "conf": "medium",
+   "check": "cluster_min",
+   "args": {
+    "cluster": "autoclicker_settings",
+    "min": 3
+   },
+   "d": "Autoclicker ayar adları birlikte geçer",
+   "status": "candidate"
+  },
+  {
+   "id": "cluster_killaura_settings",
+   "sev": "HIGH",
+   "conf": "medium",
+   "check": "cluster_min",
+   "args": {
+    "cluster": "killaura_settings",
+    "min": 3
+   },
+   "d": "KillAura ayar adları birlikte geçer",
+   "status": "candidate"
+  }
+ ],
+ "lists": {
+  "identity_map": [
+   {
+    "id": "animatica",
+    "tokens": [
+     "animatica",
+     "foundationgames"
+    ]
+   },
+   {
+    "id": "appleskin",
+    "tokens": [
+     "appleskin",
+     "squeek502"
+    ]
+   },
+   {
+    "id": "architectury",
+    "tokens": [
+     "architectury",
+     "dev/architectury"
+    ]
+   },
+   {
+    "id": "axiom",
+    "tokens": [
+     "axiom",
+     "moulberry"
+    ]
+   },
+   {
+    "id": "badoptimizations",
+    "tokens": [
+     "badoptimizations",
+     "thosea"
+    ]
+   },
+   {
+    "id": "balm",
+    "tokens": [
+     "balm",
+     "blay09"
+    ]
+   },
+   {
+    "id": "betterf3",
+    "tokens": [
+     "betterf3",
+     "cominixo"
+    ]
+   },
+   {
+    "id": "bobby",
+    "tokens": [
+     "bobby",
+     "de/johni0702"
+    ]
+   },
+   {
+    "id": "c2me",
+    "tokens": [
+     "c2me",
+     "ishland"
+    ]
+   },
+   {
+    "id": "cameraoverhaul",
+    "tokens": [
+     "cameraoverhaul",
+     "mirsario"
+    ]
+   },
+   {
+    "id": "capes",
+    "tokens": [
+     "capes",
+     "cael"
+    ]
+   },
+   {
+    "id": "cardinal-components",
+    "tokens": [
+     "cardinal_components",
+     "ladysnake"
+    ]
+   },
+   {
+    "id": "carpet",
+    "tokens": [
+     "carpet",
+     "gnembon"
+    ]
+   },
+   {
+    "id": "chat_heads",
+    "tokens": [
+     "chat_heads",
+     "chatheads",
+     "dzwdz"
+    ]
+   },
+   {
+    "id": "citresewn",
+    "tokens": [
+     "citresewn",
+     "shcm"
+    ]
+   },
+   {
+    "id": "cloth-config",
+    "tokens": [
+     "cloth-config",
+     "cloth_config",
+     "shedaniel"
+    ]
+   },
+   {
+    "id": "collective",
+    "tokens": [
+     "collective",
+     "serilum"
+    ]
+   },
+   {
+    "id": "continuity",
+    "tokens": [
+     "continuity",
+     "peppercode1"
+    ]
+   },
+   {
+    "id": "controlify",
+    "tokens": [
+     "controlify",
+     "isxander"
+    ]
+   },
+   {
+    "id": "controlling",
+    "tokens": [
+     "controlling",
+     "jaredlll08"
+    ]
+   },
+   {
+    "id": "corpse",
+    "tokens": [
+     "corpse",
+     "henkelmax"
+    ]
+   },
+   {
+    "id": "create",
+    "tokens": [
+     "create",
+     "simibubi"
+    ]
+   },
+   {
+    "id": "curios",
+    "tokens": [
+     "curios",
+     "theillusivec4"
+    ]
+   },
+   {
+    "id": "debugify",
+    "tokens": [
+     "debugify",
+     "isxander"
+    ]
+   },
+   {
+    "id": "distanthorizons",
+    "tokens": [
+     "distanthorizons",
+     "seibel"
+    ]
+   },
+   {
+    "id": "dynamic-fps",
+    "tokens": [
+     "dynamic_fps",
+     "dynamic-fps"
+    ]
+   },
+   {
+    "id": "dynamic_fps",
+    "tokens": [
+     "dynamic_fps",
+     "dynamic-fps"
+    ]
+   },
+   {
+    "id": "eatinganimation",
+    "tokens": [
+     "eatinganimation",
+     "theone"
+    ]
+   },
+   {
+    "id": "emi",
+    "tokens": [
+     "emi",
+     "dev/emi"
+    ]
+   },
+   {
+    "id": "enhancedblockentities",
+    "tokens": [
+     "enhancedblockentities",
+     "foundationgames"
+    ]
+   },
+   {
+    "id": "entity_model_features",
+    "tokens": [
+     "entity_model_features",
+     "entitymodelfeatures",
+     "traben"
+    ]
+   },
+   {
+    "id": "entity_texture_features",
+    "tokens": [
+     "entity_texture_features",
+     "traben"
+    ]
+   },
+   {
+    "id": "entityculling",
+    "tokens": [
+     "entityculling",
+     "tr7zw"
+    ]
+   },
+   {
+    "id": "essential",
+    "tokens": [
+     "essential",
+     "gg/essential"
+    ]
+   },
+   {
+    "id": "fabric-api",
+    "tokens": [
+     "fabric-api",
+     "fabricmc"
+    ]
+   },
+   {
+    "id": "fabric-language-kotlin",
+    "tokens": [
+     "fabric_language_kotlin",
+     "fabricmc"
+    ]
+   },
+   {
+    "id": "fastload",
+    "tokens": [
+     "fastload",
+     "bawnorton",
+     "stockieslad"
+    ]
+   },
+   {
+    "id": "ferritecore",
+    "tokens": [
+     "ferritecore",
+     "malte0811"
+    ]
+   },
+   {
+    "id": "firstperson",
+    "tokens": [
+     "firstperson",
+     "tr7zw"
+    ]
+   },
+   {
+    "id": "flashback",
+    "tokens": [
+     "flashback",
+     "moulberry"
+    ]
+   },
+   {
+    "id": "flywheel",
+    "tokens": [
+     "flywheel",
+     "jozufozu",
+     "engine_room"
+    ]
+   },
+   {
+    "id": "forgeconfigapiport",
+    "tokens": [
+     "forgeconfigapiport",
+     "fuzs"
+    ]
+   },
+   {
+    "id": "geckolib",
+    "tokens": [
+     "geckolib",
+     "bernie"
+    ]
+   },
+   {
+    "id": "iceberg",
+    "tokens": [
+     "iceberg",
+     "anthonyhilyard"
+    ]
+   },
+   {
+    "id": "immediatelyfast",
+    "tokens": [
+     "immediatelyfast",
+     "florianmichael",
+     "rk_01"
+    ]
+   },
+   {
+    "id": "indium",
+    "tokens": [
+     "indium",
+     "comp500"
+    ]
+   },
+   {
+    "id": "iris",
+    "tokens": [
+     "iris",
+     "coderbot",
+     "irisshaders"
+    ]
+   },
+   {
+    "id": "itemscroller",
+    "tokens": [
+     "itemscroller",
+     "masa"
+    ]
+   },
+   {
+    "id": "jade",
+    "tokens": [
+     "jade",
+     "snownee"
+    ]
+   },
+   {
+    "id": "jei",
+    "tokens": [
+     "jei",
+     "mezz"
+    ]
+   },
+   {
+    "id": "journeymap",
+    "tokens": [
+     "journeymap"
+    ]
+   },
+   {
+    "id": "krypton",
+    "tokens": [
+     "krypton",
+     "astei",
+     "velocity"
+    ]
+   },
+   {
+    "id": "ksyxis",
+    "tokens": [
+     "ksyxis",
+     "vidtu"
+    ]
+   },
+   {
+    "id": "lambdynamiclights",
+    "tokens": [
+     "lambdynlights",
+     "lambdaurora"
+    ]
+   },
+   {
+    "id": "libjf",
+    "tokens": [
+     "libjf",
+     "gitlab/jfronny"
+    ]
+   },
+   {
+    "id": "litematica",
+    "tokens": [
+     "litematica",
+     "fi/dy/masa"
+    ]
+   },
+   {
+    "id": "lithium",
+    "tokens": [
+     "lithium",
+     "jellysquid",
+     "caffeinemc"
+    ]
+   },
+   {
+    "id": "main-menu-credits",
+    "tokens": [
+     "main_menu_credits",
+     "isxander"
+    ]
+   },
+   {
+    "id": "malilib",
+    "tokens": [
+     "malilib",
+     "masa"
+    ]
+   },
+   {
+    "id": "memoryleakfix",
+    "tokens": [
+     "memoryleakfix",
+     "fx/morin"
+    ]
+   },
+   {
+    "id": "midnightlib",
+    "tokens": [
+     "midnightlib",
+     "eu/midnightdust"
+    ]
+   },
+   {
+    "id": "minihud",
+    "tokens": [
+     "minihud",
+     "masa"
+    ]
+   },
+   {
+    "id": "modernfix",
+    "tokens": [
+     "modernfix",
+     "embeddedt"
+    ]
+   },
+   {
+    "id": "modmenu",
+    "tokens": [
+     "modmenu",
+     "terraformersmc"
+    ]
+   },
+   {
+    "id": "moonlight",
+    "tokens": [
+     "moonlight",
+     "mehvahdjukaar"
+    ]
+   },
+   {
+    "id": "moreculling",
+    "tokens": [
+     "moreculling",
+     "fx/morin"
+    ]
+   },
+   {
+    "id": "mouse_tweaks",
+    "tokens": [
+     "mousetweaks",
+     "yalter"
+    ]
+   },
+   {
+    "id": "nochatreports",
+    "tokens": [
+     "nochatreports",
+     "aizistral"
+    ]
+   },
+   {
+    "id": "noisium",
+    "tokens": [
+     "noisium"
+    ]
+   },
+   {
+    "id": "notenoughanimations",
+    "tokens": [
+     "notenoughanimations",
+     "tr7zw"
+    ]
+   },
+   {
+    "id": "nvidium",
+    "tokens": [
+     "nvidium",
+     "me/cortex"
+    ]
+   },
+   {
+    "id": "ok_zoomer",
+    "tokens": [
+     "ok_zoomer",
+     "okzoomer",
+     "ennuil"
+    ]
+   },
+   {
+    "id": "optifine",
+    "tokens": [
+     "optifine",
+     "net/optifine"
+    ]
+   },
+   {
+    "id": "optigui",
+    "tokens": [
+     "optigui",
+     "opekope2"
+    ]
+   },
+   {
+    "id": "owo",
+    "tokens": [
+     "owo",
+     "io/wispforest"
+    ]
+   },
+   {
+    "id": "patchouli",
+    "tokens": [
+     "patchouli",
+     "vazkii"
+    ]
+   },
+   {
+    "id": "placeholder-api",
+    "tokens": [
+     "placeholder_api",
+     "eu/pb4"
+    ]
+   },
+   {
+    "id": "polymer",
+    "tokens": [
+     "polymer",
+     "eu/pb4"
+    ]
+   },
+   {
+    "id": "polytone",
+    "tokens": [
+     "polytone",
+     "mehvahdjukaar"
+    ]
+   },
+   {
+    "id": "presencefootsteps",
+    "tokens": [
+     "presencefootsteps",
+     "sollace"
+    ]
+   },
+   {
+    "id": "puzzle",
+    "tokens": [
+     "puzzle",
+     "motschen"
+    ]
+   },
+   {
+    "id": "puzzleslib",
+    "tokens": [
+     "puzzleslib",
+     "fuzs"
+    ]
+   },
+   {
+    "id": "reeses-sodium-options",
+    "tokens": [
+     "reeses_sodium_options",
+     "reeses-sodium-options"
+    ]
+   },
+   {
+    "id": "rei",
+    "tokens": [
+     "roughlyenoughitems",
+     "shedaniel"
+    ]
+   },
+   {
+    "id": "replaymod",
+    "tokens": [
+     "replaymod"
+    ]
+   },
+   {
+    "id": "searchables",
+    "tokens": [
+     "searchables",
+     "jaredlll08"
+    ]
+   },
+   {
+    "id": "shulkerboxtooltip",
+    "tokens": [
+     "shulkerboxtooltip",
+     "misterpemodder"
+    ]
+   },
+   {
+    "id": "skinlayers3d",
+    "tokens": [
+     "skinlayers3d",
+     "tr7zw"
+    ]
+   },
+   {
+    "id": "sodium",
+    "tokens": [
+     "sodium",
+     "jellysquid",
+     "caffeinemc"
+    ]
+   },
+   {
+    "id": "sodium-extra",
+    "tokens": [
+     "sodium-extra",
+     "sodiumextra",
+     "flashyreese"
+    ]
+   },
+   {
+    "id": "sound_physics_remastered",
+    "tokens": [
+     "sound_physics_remastered",
+     "henkelmax"
+    ]
+   },
+   {
+    "id": "spark",
+    "tokens": [
+     "spark",
+     "lucko"
+    ]
+   },
+   {
+    "id": "starlight",
+    "tokens": [
+     "starlight",
+     "tuinity"
+    ]
+   },
+   {
+    "id": "threadtweak",
+    "tokens": [
+     "threadtweak",
+     "getchoo"
+    ]
+   },
+   {
+    "id": "trinkets",
+    "tokens": [
+     "trinkets",
+     "dev/emi/trinkets"
+    ]
+   },
+   {
+    "id": "tweakeroo",
+    "tokens": [
+     "tweakeroo",
+     "fi/dy/masa"
+    ]
+   },
+   {
+    "id": "viafabricplus",
+    "tokens": [
+     "viafabricplus",
+     "florianmichael",
+     "viaversion"
+    ]
+   },
+   {
+    "id": "visuality",
+    "tokens": [
+     "visuality",
+     "pinkgoosik"
+    ]
+   },
+   {
+    "id": "vmp",
+    "tokens": [
+     "vmp",
+     "ishland"
+    ]
+   },
+   {
+    "id": "voicechat",
+    "tokens": [
+     "voicechat",
+     "henkelmax"
+    ]
+   },
+   {
+    "id": "vulkanmod",
+    "tokens": [
+     "vulkanmod",
+     "net/vulkanmod"
+    ]
+   },
+   {
+    "id": "waveycapes",
+    "tokens": [
+     "waveycapes",
+     "tr7zw"
+    ]
+   },
+   {
+    "id": "waystones",
+    "tokens": [
+     "waystones",
+     "blay09"
+    ]
+   },
+   {
+    "id": "wi_zoom",
+    "tokens": [
+     "wi_zoom",
+     "net/wurstclient/zoom",
+     "alexander01998"
+    ]
+   },
+   {
+    "id": "worldedit",
+    "tokens": [
+     "worldedit",
+     "sk89q"
+    ]
+   },
+   {
+    "id": "xaero",
+    "tokens": [
+     "xaero"
+    ]
+   },
+   {
+    "id": "yacl",
+    "tokens": [
+     "yet_another_config_lib",
+     "yacl",
+     "isxander"
+    ]
+   },
+   {
+    "id": "yet-another-config-lib",
+    "tokens": [
+     "yet_another_config_lib",
+     "isxander"
+    ]
+   },
+   {
+    "id": "yosbr",
+    "tokens": [
+     "yosbr",
+     "shedaniel"
+    ]
+   },
+   {
+    "id": "zoomify",
+    "tokens": [
+     "zoomify",
+     "isxander"
+    ]
+   },
+   {
+    "id": "viafabric",
+    "tokens": [
+     "viafabric",
+     "viaversion",
+     "com/viaversion/fabric"
+    ],
+    "origin": "3.0"
+   },
+   {
+    "id": "optifabric",
+    "tokens": [
+     "optifabric",
+     "modmuss50",
+     "me/modmuss50/optifabric"
+    ],
+    "origin": "3.0"
+   },
+   {
+    "id": "fabricskyboxes",
+    "tokens": [
+     "fabricskyboxes",
+     "amerebagatelle",
+     "io/github/amerebagatelle/fabricskyboxes"
+    ],
+    "origin": "3.0"
+   },
+   {
+    "id": "lambdabettergrass",
+    "tokens": [
+     "lambdabettergrass",
+     "lambdaurora",
+     "dev/lambdaurora/lambdabettergrass"
+    ],
+    "origin": "3.0"
+   },
+   {
+    "id": "emotecraft",
+    "tokens": [
+     "emotecraft",
+     "kosmx",
+     "io/github/kosmx/emotes"
+    ],
+    "origin": "3.0"
+   },
+   {
+    "id": "mixinextras",
+    "tokens": [
+     "mixinextras",
+     "llamalad7",
+     "com/llamalad7/mixinextras"
+    ],
+    "origin": "3.0"
+   },
+   {
+    "id": "fabricloader",
+    "tokens": [
+     "fabricloader",
+     "fabric-loader",
+     "fabricmc",
+     "net/fabricmc/loader"
+    ],
+    "origin": "3.0"
+   }
+  ],
+  "legit_prefixes": [
+   "com/blamejared/",
+   "com/google/",
+   "com/ibm/asyncutil/",
+   "com/ishland/",
+   "com/llamalad7/",
+   "com/misterpemodder/",
+   "com/mojang/",
+   "com/moulberry/",
+   "com/simibubi/",
+   "com/sk89q/",
+   "com/sun/",
+   "com/terraformersmc/",
+   "com/velocitypowered/",
+   "de/florianmichael/",
+   "de/johni0702/",
+   "de/maxhenkel/",
+   "dev/architectury/",
+   "dev/emi/",
+   "dev/engine_room/",
+   "dev/fx/",
+   "dev/isxander/",
+   "dev/onyxstudios/",
+   "dev/tr7zw/",
+   "eu/midnightdust/",
+   "eu/pb4/",
+   "fi/dy/masa/",
+   "fuzs/",
+   "gg/essential/",
+   "io/netty/",
+   "io/wispforest/",
+   "it/unimi/",
+   "jakarta/",
+   "java/",
+   "javax/",
+   "jdk/",
+   "journeymap/",
+   "kotlin/",
+   "kotlinx/",
+   "me/cortex/",
+   "me/flashyreese/",
+   "me/jellysquid/mods/lithium/",
+   "me/jellysquid/mods/sodium/",
+   "me/lucko/",
+   "me/mezz/",
+   "me/shedaniel/",
+   "me/squeek502/",
+   "me/steinborn/krypton/",
+   "net/blay09/",
+   "net/caffeinemc/mods/lithium/",
+   "net/caffeinemc/mods/sodium/",
+   "net/coderbot/iris/",
+   "net/fabricmc/",
+   "net/irisshaders/",
+   "net/kyori/",
+   "net/mehvahdjukaar/",
+   "net/minecraft/",
+   "net/minecraftforge/",
+   "net/neoforged/",
+   "net/optifine/",
+   "net/vulkanmod/",
+   "org/apache/",
+   "org/embeddedt/",
+   "org/jctools/",
+   "org/joml/",
+   "org/ladysnake/",
+   "org/lwjgl/",
+   "org/quiltmc/",
+   "org/slf4j/",
+   "org/spongepowered/",
+   "org/yaml/",
+   "software/bernie/geckolib/",
+   "sun/",
+   "traben/",
+   "vazkii/",
+   "xaero/",
+   "yalter/",
+   "org/objectweb/asm/",
+   "org/jetbrains/",
+   "org/intellij/",
+   "com/electronwill/nightconfig/",
+   "javassist/",
+   "oshi/",
+   "com/viaversion/",
+   "net/raphimc/",
+   "com/github/luben/zstd/",
+   "net/jpountz/"
+  ],
+  "xray_hide": [
+   "acacia_planks.png",
+   "andesite.png",
+   "bamboo_planks.png",
+   "basalt_side.png",
+   "basalt_top.png",
+   "bedrock.png",
+   "birch_planks.png",
+   "blackstone.png",
+   "calcite.png",
+   "cherry_planks.png",
+   "clay.png",
+   "coarse_dirt.png",
+   "cobbled_deepslate.png",
+   "cobblestone.png",
+   "crimson_nylium.png",
+   "crimson_planks.png",
+   "crying_obsidian.png",
+   "dark_oak_planks.png",
+   "deepslate.png",
+   "deepslate_top.png",
+   "diorite.png",
+   "dirt.png",
+   "dripstone_block.png",
+   "end_stone.png",
+   "granite.png",
+   "grass_block_side.png",
+   "grass_block_top.png",
+   "gravel.png",
+   "jungle_planks.png",
+   "magma.png",
+   "mangrove_planks.png",
+   "moss_block.png",
+   "mud.png",
+   "mycelium_side.png",
+   "mycelium_top.png",
+   "nether_bricks.png",
+   "netherrack.png",
+   "oak_planks.png",
+   "obsidian.png",
+   "packed_mud.png",
+   "pale_oak_planks.png",
+   "podzol_side.png",
+   "podzol_top.png",
+   "prismarine.png",
+   "red_sand.png",
+   "red_sandstone.png",
+   "sand.png",
+   "sandstone.png",
+   "smooth_basalt.png",
+   "snow.png",
+   "soul_sand.png",
+   "soul_soil.png",
+   "spruce_planks.png",
+   "stone.png",
+   "stone_bricks.png",
+   "terracotta.png",
+   "tuff.png",
+   "warped_nylium.png",
+   "warped_planks.png"
+  ],
+  "xray_ore": [
+   "ancient_debris_side.png",
+   "ancient_debris_top.png",
+   "coal_ore.png",
+   "copper_ore.png",
+   "deepslate_coal_ore.png",
+   "deepslate_copper_ore.png",
+   "deepslate_diamond_ore.png",
+   "deepslate_emerald_ore.png",
+   "deepslate_gold_ore.png",
+   "deepslate_iron_ore.png",
+   "deepslate_lapis_ore.png",
+   "deepslate_redstone_ore.png",
+   "diamond_ore.png",
+   "emerald_ore.png",
+   "gold_ore.png",
+   "iron_ore.png",
+   "lapis_ore.png",
+   "nether_gold_ore.png",
+   "nether_quartz_ore.png",
+   "redstone_ore.png"
+  ],
+  "exceptions": [
+   {
+    "path": "net/wurstclient/zoom/",
+    "note": "WI Zoom (Alexander01998) | STRICT 'net/wurstclient/' ve 'wurstclient' eşleşmelerinden ÖNCE bu yolun altını maskele"
+   }
+  ],
+  "scan_roots": [
+   {
+    "id": "vanilla",
+    "path": "%APPDATA%\\.minecraft",
+    "conf": "high"
+   },
+   {
+    "id": "lunar",
+    "path": "%USERPROFILE%\\.lunarclient",
+    "conf": "high"
+   },
+   {
+    "id": "feather",
+    "path": "%APPDATA%\\.feather",
+    "conf": "medium"
+   },
+   {
+    "id": "labymod",
+    "path": "%APPDATA%\\.minecraft\\labymod-neo",
+    "conf": "medium"
+   },
+   {
+    "id": "curseforge",
+    "path": "%USERPROFILE%\\curseforge\\minecraft\\Instances",
+    "conf": "high"
+   },
+   {
+    "id": "modrinth_app",
+    "path": "%APPDATA%\\ModrinthApp\\profiles",
+    "conf": "high"
+   },
+   {
+    "id": "prism",
+    "path": "%APPDATA%\\PrismLauncher\\instances",
+    "conf": "high"
+   },
+   {
+    "id": "multimc",
+    "path": "<MultiMC kurulum klasörü>\\instances",
+    "conf": "medium",
+    "note": "taşınabilir; yol kullanıcıya göre değişir"
+   },
+   {
+    "id": "atlauncher",
+    "path": "%APPDATA%\\ATLauncher\\instances",
+    "conf": "medium"
+   },
+   {
+    "id": "tlauncher",
+    "path": "%APPDATA%\\.tlauncher",
+    "conf": "medium"
+   }
+  ],
+  "trusted_publishers": [
+   "microsoft",
+   "oracle",
+   "eclipse foundation",
+   "azul",
+   "bellsoft"
+  ],
+  "verification_policy": [
+   {
+    "id": "known_good_hash",
+    "source": "Modrinth /v2/version_file/{hash} (sha1/sha512) ve CurseForge fingerprint",
+    "effect": "Doğrulanmış hash = jar için isim/API kuralları atlanır; yalnızca bilinen-kötü hash listesi çalışır"
+   },
+   {
+    "id": "signed_binary",
+    "source": "Authenticode imzalı ve yayıncı Microsoft | Oracle | Eclipse Foundation (Adoptium) | Azul | BellSoft",
+    "effect": "NATIVE_CHEAT_OR_INJECT_SYMBOLS import kontrolü atlanır"
+   },
+   {
+    "id": "legit_prefix_scope",
+    "source": "LEGIT_JAVA_PREFIXES",
+    "effect": "Muafiyet yalnızca API-sembol kurallarına uygulanır; STRICT/HIGH kimlik eşleşmelerini muaf kılmaz"
+   }
+  ],
+  "xray_policy": [
+   {
+    "id": "filename_presence",
+    "sev": "INFO",
+    "d": "stone.png, dirt.png vb. dosya adlarının varlığı tek başına delil değildir (her texture pack içerir)"
+   },
+   {
+    "id": "alpha_transparency",
+    "sev": "HIGH",
+    "d": "XRAY_SENSITIVE_BLOCK_TEXTURES içindeki dolgu dokularından en az 3'ünde piksellerin çoğu alfa düşük/0 iken XRAY_ORE_TEXTURES opak (eşiği kendi örnekleminizle kalibre edin)"
+   },
+   {
+    "id": "vanilla_hash_diff",
+    "sev": "MEDIUM",
+    "d": "Doku vanilla'dan farklı hash'e sahip VE şeffaflık/ton farkı var; yalnızca hash farkı (özel texture pack) tek başına yetmez"
+   },
+   {
+    "id": "model_override",
+    "sev": "HIGH",
+    "d": "assets/minecraft/blockstates/ veya assets/minecraft/models/block/ altında dolgu blokları boş/şeffaf modele yönlendirilmiş"
+   }
+  ]
+ },
+ "policy": {
+  "groups": {
+   "afk_automation": [
+    "antiafk",
+    "autofish",
+    "autoreconnect",
+    "bookbot"
+   ],
+   "inventory_automation": [
+    "autorefill",
+    "hotbaroptimizer",
+    "inventoryprofilesnext",
+    "itemscroller",
+    "mousewheelie",
+    "potionrefill"
+   ],
+   "pvp_assist": [
+    "betterpvp",
+    "damageindicator",
+    "damageindicators",
+    "healthbar",
+    "healthindicator",
+    "healthindicators",
+    "neathealth",
+    "pingequalizer",
+    "playerhealthindicators",
+    "torohealth"
+   ],
+   "radar_intel": [
+    "caveradar",
+    "entityhighlighter",
+    "entityoutliner",
+    "entityradar",
+    "journeymapradar",
+    "mobradar",
+    "playerlocator",
+    "radarminimap",
+    "soundesp",
+    "xaeroradar"
+   ],
+   "storage_intel": [
+    "chestsearch",
+    "chesttracker",
+    "shulkerpeek"
+   ],
+   "world_intel": [
+    "chunktracer",
+    "seedcracker",
+    "seedcrackerx",
+    "wdl",
+    "worlddownloader"
+   ],
+   "vision_assist": [
+    "clearlava",
+    "fullbright",
+    "fullbrightub",
+    "gammabright",
+    "gammautils",
+    "lavaclearview",
+    "nofog",
+    "nooverlay",
+    "nopumpkin"
+   ],
+   "camera_assist": [
+    "freecam",
+    "freelookbypass"
+   ],
+   "movement_assist": [
+    "cutthrough",
+    "inventorymove",
+    "inventorywalk",
+    "invmove",
+    "invwalk"
+   ],
+   "building_automation": [
+    "easyplace",
+    "liquidfiller",
+    "litematicaeasyplace",
+    "litematicaprinter",
+    "tweakermore",
+    "tweakeroo",
+    "tweakeroofabric"
+   ],
+   "map_utility": [
+    "voxelmap"
+   ]
+  },
+  "profiles": {
+   "strict_competitive": {
+    "flag": [
+     "pvp_assist",
+     "radar_intel",
+     "vision_assist",
+     "camera_assist",
+     "movement_assist",
+     "inventory_automation",
+     "afk_automation",
+     "building_automation",
+     "world_intel",
+     "storage_intel"
+    ],
+    "info": [
+     "map_utility"
+    ],
+    "note": "TASLAK: sunucu kurallarınıza göre düzenleyin"
+   },
+   "survival_smp": {
+    "flag": [
+     "radar_intel",
+     "world_intel",
+     "building_automation",
+     "movement_assist",
+     "camera_assist"
+    ],
+    "info": [
+     "vision_assist",
+     "inventory_automation",
+     "pvp_assist",
+     "storage_intel",
+     "afk_automation",
+     "map_utility"
+    ],
+    "note": "TASLAK: sunucu kurallarınıza göre düzenleyin"
+   },
+   "anarchy_creative": {
+    "flag": [],
+    "info": [
+     "pvp_assist",
+     "radar_intel",
+     "vision_assist",
+     "camera_assist",
+     "movement_assist",
+     "inventory_automation",
+     "afk_automation",
+     "building_automation",
+     "world_intel",
+     "storage_intel",
+     "map_utility"
+    ],
+    "note": "TASLAK: sunucu kurallarınıza göre düzenleyin"
+   }
+  },
+  "always_on": "STRICT, HIGH, CONTEXTUAL (kombinasyonla), MALWARE_RAT_MARKERS, COMBINATION_RULES ve ANOMALY_RULES her profilde etkindir; profiller yalnızca RESTRICTED_GROUPS kararını değiştirir"
+ },
+ "forensic_checks": [
+  {
+   "id": "svc_sysmain",
+   "kind": "service",
+   "target": "SysMain",
+   "violation": "not_running",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "d": "Prefetch kaydı yok; oyuncular performans için kapatabilir, bağlama bak"
+  },
+  {
+   "id": "svc_pcasvc",
+   "kind": "service",
+   "target": "PcaSvc",
+   "violation": "not_running",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "d": "Program Compatibility Assistant: çalıştırma izi tutar"
+  },
+  {
+   "id": "svc_dps",
+   "kind": "service",
+   "target": "DPS",
+   "violation": "not_running",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "d": "Diagnostic Policy Service"
+  },
+  {
+   "id": "svc_eventlog",
+   "kind": "service",
+   "target": "EventLog",
+   "violation": "not_running",
+   "sev": "HIGH",
+   "conf": "high",
+   "d": "Olay günlüğü kapalı"
+  },
+  {
+   "id": "evt_security_cleared",
+   "kind": "eventlog",
+   "target": "Security:1102",
+   "violation": "present_within_30d",
+   "sev": "HIGH",
+   "conf": "high",
+   "d": "Denetim günlüğü temizlendi"
+  },
+  {
+   "id": "evt_system_cleared",
+   "kind": "eventlog",
+   "target": "System:104",
+   "violation": "present_within_30d",
+   "sev": "HIGH",
+   "conf": "high",
+   "d": "Sistem günlüğü temizlendi"
+  },
+  {
+   "id": "evt_time_changed",
+   "kind": "eventlog",
+   "target": "Security:4616",
+   "violation": "present_within_7d_non_system_process",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "d": "Sistem saati değiştirilmiş (zaman damgası kaydırma)"
+  },
+  {
+   "id": "defender_realtime_off",
+   "kind": "eventlog",
+   "target": "Windows Defender:5001",
+   "violation": "present_within_7d",
+   "sev": "LOW",
+   "conf": "medium",
+   "d": "Gerçek zamanlı koruma kapatılmış"
+  },
+  {
+   "id": "defender_exclusion_game_path",
+   "kind": "registry",
+   "target": "HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Exclusions\\Paths",
+   "violation": "contains_minecraft_or_mods_path",
+   "sev": "HIGH",
+   "conf": "medium",
+   "d": "Defender istisnası oyun/mod klasörünü kapsıyor (okuma yönetici gerektirebilir)"
+  },
+  {
+   "id": "usn_journal_reset",
+   "kind": "ntfs",
+   "target": "$Extend\\$UsnJrnl:$J",
+   "violation": "oldest_record_newer_than_expected",
+   "sev": "MEDIUM",
+   "conf": "medium",
+   "d": "USN günlüğü sıfırlanmış olabilir"
+  },
+  {
+   "id": "prefetch_missing_or_stale",
+   "kind": "dir",
+   "target": "C:\\Windows\\Prefetch",
+   "violation": "empty_or_stale_while_sysmain_running",
+   "sev": "MEDIUM",
+   "conf": "high",
+   "d": "Prefetch dosyaları silinmiş olabilir"
+  },
+  {
+   "id": "recycle_bin_recent_empty",
+   "kind": "dir",
+   "target": "$Recycle.Bin",
+   "violation": "emptied_recently",
+   "sev": "LOW",
+   "conf": "medium",
+   "d": "Geri dönüşüm kutusu yakın zamanda boşaltılmış; $I dosyalarından silinen yollar okunabilir"
+  },
+  {
+   "id": "appcompat_pca",
+   "kind": "file",
+   "target": "C:\\Windows\\appcompat\\pca\\PcaAppLaunchDic.txt",
+   "violation": "entries_matching_signatures",
+   "sev": "HIGH",
+   "conf": "medium",
+   "d": "Windows 11 22H2+: son çalıştırılan uygulamalar; imza tablolarıyla eşle"
+  },
+  {
+   "id": "amcache_shimcache_bam",
+   "kind": "registry",
+   "target": "Amcache.hve | AppCompatCache | bam\\State\\UserSettings",
+   "violation": "entries_matching_signatures",
+   "sev": "HIGH",
+   "conf": "high",
+   "d": "Çalıştırma kanıtı: injector_tool, macro_process, anti_forensic_tool, memory_tool eşleşmeleri"
+  },
+  {
+   "id": "mc_loaded_vs_present",
+   "kind": "minecraft",
+   "target": "logs/latest.log + mods/",
+   "violation": "loaded_mod_missing_from_mods_dir",
+   "sev": "HIGH",
+   "conf": "medium",
+   "d": "Son oturumda yüklenen mod şu an klasörde yok (silinmiş olabilir); günlük yakınsa güçlü"
+  },
+  {
+   "id": "fabric_processed_orphans",
+   "kind": "minecraft",
+   "target": ".fabric/processedMods",
+   "violation": "entry_without_source_jar",
+   "sev": "MEDIUM",
+   "conf": "medium",
+   "d": "Fabric önbelleğinde kaynağı silinmiş mod izi"
+  },
+  {
+   "id": "launcher_profile_jvm_args",
+   "kind": "minecraft",
+   "target": "launcher_profiles.json:javaArgs",
+   "violation": "matches_jvm_arg_signatures",
+   "sev": "HIGH",
+   "conf": "high",
+   "d": "Başlatıcı profilinde agent/enjeksiyon argümanları"
+  },
+  {
+   "id": "javaw_unknown_module",
+   "kind": "process_modules",
+   "target": "javaw.exe",
+   "violation": "unsigned_or_unlisted_module",
+   "sev": "HIGH",
+   "conf": "high",
+   "d": "javaw içinde imzasız/izin listesinde olmayan modül (javaw_expected_module + javaw_benign_injected_module dışında)"
+  },
+  {
+   "id": "loaded_vulnerable_driver",
+   "kind": "drivers",
+   "target": "loaded_drivers",
+   "violation": "matches_vulnerable_driver",
+   "sev": "MEDIUM",
+   "conf": "medium",
+   "d": "Çekirdek cheat'lerin kötüye kullandığı sürücü (meşru yazılımlar da kullanır)"
+  },
+  {
+   "id": "usb_microcontroller_history",
+   "kind": "registry",
+   "target": "HKLM\\SYSTEM\\CurrentControlSet\\Enum\\USB",
+   "violation": "vid_in_usb_vid_list",
+   "sev": "LOW",
+   "conf": "medium",
+   "d": "Mikrodenetleyici HID geçmişi (hobi kullanımı yaygın; bilgi amaçlı)"
+  }
+ ],
+ "records": [
+  {"type":"client_identity","value":"3arthh4ck"},
+  {"type":"client_identity","value":"abyssclient"},
+  {"type":"client_identity","value":"accurateblockplacement"},
+  {"type":"client_identity","value":"acidclient"},
+  {"type":"client_identity","value":"actiniumclient"},
+  {"type":"client_identity","value":"advancedxray"},
+  {"type":"client_identity","value":"akrienclient"},
+  {"type":"client_identity","value":"anubisclient"},
+  {"type":"client_identity","value":"anubisfabric"},
+  {"type":"client_identity","value":"anubisghost"},
+  {"type":"client_identity","value":"anubishack"},
+  {"type":"client_identity","value":"anubismc"},
+  {"type":"client_identity","value":"aobaclient"},
+  {"type":"client_identity","value":"aobamc"},
+  {"type":"client_identity","value":"aresclient"},
+  {"type":"client_identity","value":"argonclient"},
+  {"type":"client_identity","value":"argonghost"},
+  {"type":"client_identity","value":"aristois"},
+  {"type":"client_identity","value":"asteriaclient"},
+  {"type":"client_identity","value":"astolfoclient"},
+  {"type":"client_identity","value":"astrolineclient"},
+  {"type":"client_identity","value":"ataniclient"},
+  {"type":"client_identity","value":"augustusclient"},
+  {"type":"client_identity","value":"autoarmorcheat"},
+  {"type":"client_identity","value":"autoattributeswap"},
+  {"type":"client_identity","value":"autoblockcheat"},
+  {"type":"client_identity","value":"autobreachswap"},
+  {"type":"client_identity","value":"autocrystalmod"},
+  {"type":"client_identity","value":"autopotmod"},
+  {"type":"client_identity","value":"autoswapmace"},
+  {"type":"client_identity","value":"autumnclient"},
+  {"type":"client_identity","value":"avengeclient"},
+  {"type":"client_identity","value":"azuraclient"},
+  {"type":"client_identity","value":"azurax"},
+  {"type":"client_identity","value":"bananahack"},
+  {"type":"client_identity","value":"bananaplus"},
+  {"type":"client_identity","value":"bapeclient"},
+  {"type":"client_identity","value":"bephax"},
+  {"type":"client_identity","value":"bettermaceswap"},
+  {"type":"client_identity","value":"betterxray"},
+  {"type":"client_identity","value":"blackoutaddon"},
+  {"type":"client_identity","value":"bleachhack"},
+  {"type":"client_identity","value":"bleedingpipe"},
+  {"type":"client_identity","value":"bozarclient"},
+  {"type":"client_identity","value":"bozeclient"},
+  {"type":"client_identity","value":"breadcatrat"},
+  {"type":"client_identity","value":"breezeclient"},
+  {"type":"client_identity","value":"breezerip"},
+  {"type":"client_identity","value":"cakeclient"},
+  {"type":"client_identity","value":"catalystclient"},
+  {"type":"client_identity","value":"catlean"},
+  {"type":"client_identity","value":"catleanclient"},
+  {"type":"client_identity","value":"ccbluex"},
+  {"type":"client_identity","value":"celestialclient"},
+  {"type":"client_identity","value":"celestialrecode"},
+  {"type":"client_identity","value":"cheatclient"},
+  {"type":"client_identity","value":"cheatengine"},
+  {"type":"client_identity","value":"citronclicker"},
+  {"type":"client_identity","value":"coffeeclient"},
+  {"type":"client_identity","value":"corrosionclient"},
+  {"type":"client_identity","value":"cpvpmacros"},
+  {"type":"client_identity","value":"crosssine"},
+  {"type":"client_identity","value":"cryptclient"},
+  {"type":"client_identity","value":"cryptghost"},
+  {"type":"client_identity","value":"crystaloptimizercheat"},
+  {"type":"client_identity","value":"cwcrystal"},
+  {"type":"client_identity","value":"cyemerclient"},
+  {"type":"client_identity","value":"deadcodeclient"},
+  {"type":"client_identity","value":"deltaclient"},
+  {"type":"client_identity","value":"deltaclientmc"},
+  {"type":"client_identity","value":"deltalegacyclient"},
+  {"type":"client_identity","value":"delugeclient"},
+  {"type":"client_identity","value":"diabloclient"},
+  {"type":"client_identity","value":"discordgrabber"},
+  {"type":"client_identity","value":"donutaura"},
+  {"type":"client_identity","value":"donutclient"},
+  {"type":"client_identity","value":"doomsdayclient"},
+  {"type":"client_identity","value":"doomsdayinjector"},
+  {"type":"client_identity","value":"dortware"},
+  {"type":"client_identity","value":"dreamclient"},
+  {"type":"client_identity","value":"dreaminjector"},
+  {"type":"client_identity","value":"dripclient"},
+  {"type":"client_identity","value":"dripinjector"},
+  {"type":"client_identity","value":"driplite"},
+  {"type":"client_identity","value":"earthhack"},
+  {"type":"client_identity","value":"echobypass"},
+  {"type":"client_identity","value":"echocleaner"},
+  {"type":"client_identity","value":"entropyclient"},
+  {"type":"client_identity","value":"entropyghost"},
+  {"type":"client_identity","value":"essentialstealer"},
+  {"type":"client_identity","value":"evalclient"},
+  {"type":"client_identity","value":"excellentclient"},
+  {"type":"client_identity","value":"excellentrecode"},
+  {"type":"client_identity","value":"excellentupgrade"},
+  {"type":"client_identity","value":"exhibitionclient"},
+  {"type":"client_identity","value":"exodusclient"},
+  {"type":"client_identity","value":"expensive31"},
+  {"type":"client_identity","value":"expensiveclient"},
+  {"type":"client_identity","value":"expensiverecode"},
+  {"type":"client_identity","value":"expensivereload"},
+  {"type":"client_identity","value":"fakedamagecheat"},
+  {"type":"client_identity","value":"fdpclient"},
+  {"type":"client_identity","value":"featherstealer"},
+  {"type":"client_identity","value":"floppaclient"},
+  {"type":"client_identity","value":"fluxclient"},
+  {"type":"client_identity","value":"forgehax"},
+  {"type":"client_identity","value":"fractureiser"},
+  {"type":"client_identity","value":"franciumclient"},
+  {"type":"client_identity","value":"futureclient"},
+  {"type":"client_identity","value":"gamesenseclient"},
+  {"type":"client_identity","value":"ghostclient"},
+  {"type":"client_identity","value":"ghostinjector"},
+  {"type":"client_identity","value":"glazedaddon"},
+  {"type":"client_identity","value":"glazedclient"},
+  {"type":"client_identity","value":"godbridgemod"},
+  {"type":"client_identity","value":"gothaj"},
+  {"type":"client_identity","value":"gothajclient"},
+  {"type":"client_identity","value":"gsautoclicker"},
+  {"type":"client_identity","value":"hanabiclient"},
+  {"type":"client_identity","value":"haruclient"},
+  {"type":"client_identity","value":"harughost"},
+  {"type":"client_identity","value":"higtools"},
+  {"type":"client_identity","value":"hitselectmod"},
+  {"type":"client_identity","value":"huzuni"},
+  {"type":"client_identity","value":"hydraclient"},
+  {"type":"client_identity","value":"iceteaclient"},
+  {"type":"client_identity","value":"impactclient"},
+  {"type":"client_identity","value":"inertiaclient"},
+  {"type":"client_identity","value":"itamiclient"},
+  {"type":"client_identity","value":"jelloclient"},
+  {"type":"client_identity","value":"jigsawclient"},
+  {"type":"client_identity","value":"jnighost"},
+  {"type":"client_identity","value":"jniinjector"},
+  {"type":"client_identity","value":"jumpresetmod"},
+  {"type":"client_identity","value":"juulclient"},
+  {"type":"client_identity","value":"kamiblue"},
+  {"type":"client_identity","value":"karmaclient"},
+  {"type":"client_identity","value":"koidclient"},
+  {"type":"client_identity","value":"koidghost"},
+  {"type":"client_identity","value":"konasclient"},
+  {"type":"client_identity","value":"kryptonclient"},
+  {"type":"client_identity","value":"kryptonghost"},
+  {"type":"client_identity","value":"lambdaclient"},
+  {"type":"client_identity","value":"liquidbounce"},
+  {"type":"client_identity","value":"liquidbouncenextgen"},
+  {"type":"client_identity","value":"lithiumlite"},
+  {"type":"client_identity","value":"lunarstealer"},
+  {"type":"client_identity","value":"maceauto"},
+  {"type":"client_identity","value":"maceswapper"},
+  {"type":"client_identity","value":"maceutils"},
+  {"type":"client_identity","value":"mantheclient"},
+  {"type":"client_identity","value":"mantisclient"},
+  {"type":"client_identity","value":"marlowcrystal"},
+  {"type":"client_identity","value":"mathax"},
+  {"type":"client_identity","value":"mcstealer"},
+  {"type":"client_identity","value":"meteorclient"},
+  {"type":"client_identity","value":"meteorclientaddon"},
+  {"type":"client_identity","value":"meteordevelopment"},
+  {"type":"client_identity","value":"meteorist"},
+  {"type":"client_identity","value":"meteorplus"},
+  {"type":"client_identity","value":"meteorrejects"},
+  {"type":"client_identity","value":"minecraftcheat"},
+  {"type":"client_identity","value":"mioclient"},
+  {"type":"client_identity","value":"monotonclient"},
+  {"type":"client_identity","value":"moon4"},
+  {"type":"client_identity","value":"moonclient"},
+  {"type":"client_identity","value":"myauclient"},
+  {"type":"client_identity","value":"myaughost"},
+  {"type":"client_identity","value":"nekoclientrat"},
+  {"type":"client_identity","value":"nerdhack"},
+  {"type":"client_identity","value":"neverhook"},
+  {"type":"client_identity","value":"neverhookfree"},
+  {"type":"client_identity","value":"neverhookpremium"},
+  {"type":"client_identity","value":"neverhookrecode"},
+  {"type":"client_identity","value":"neverlackin"},
+  {"type":"client_identity","value":"nightxclient"},
+  {"type":"client_identity","value":"nodusclient"},
+  {"type":"client_identity","value":"novoline"},
+  {"type":"client_identity","value":"novolineclient"},
+  {"type":"client_identity","value":"numbyhack"},
+  {"type":"client_identity","value":"nurikclient"},
+  {"type":"client_identity","value":"nursultan"},
+  {"type":"client_identity","value":"nursultanalpha"},
+  {"type":"client_identity","value":"nursultanclient"},
+  {"type":"client_identity","value":"nursultannextgen"},
+  {"type":"client_identity","value":"oceanbypass"},
+  {"type":"client_identity","value":"onyxclient"},
+  {"type":"client_identity","value":"onyxghost"},
+  {"type":"client_identity","value":"opalclient"},
+  {"type":"client_identity","value":"opalghost"},
+  {"type":"client_identity","value":"opalmclient"},
+  {"type":"client_identity","value":"opautoclicker"},
+  {"type":"client_identity","value":"orionaddon"},
+  {"type":"client_identity","value":"oyveyclient"},
+  {"type":"client_identity","value":"phantomclient"},
+  {"type":"client_identity","value":"phantomghost"},
+  {"type":"client_identity","value":"phantominjector"},
+  {"type":"client_identity","value":"phobosclient"},
+  {"type":"client_identity","value":"pizzarat"},
+  {"type":"client_identity","value":"prestigeclient"},
+  {"type":"client_identity","value":"prestigeghost"},
+  {"type":"client_identity","value":"prestigeinject"},
+  {"type":"client_identity","value":"prestigeinjector"},
+  {"type":"client_identity","value":"prestigesmp"},
+  {"type":"client_identity","value":"pyroclient"},
+  {"type":"client_identity","value":"radiumclient"},
+  {"type":"client_identity","value":"ratterpayload"},
+  {"type":"client_identity","value":"ravenb"},
+  {"type":"client_identity","value":"ravenb3"},
+  {"type":"client_identity","value":"ravenb4"},
+  {"type":"client_identity","value":"ravenbplus"},
+  {"type":"client_identity","value":"ravenbs"},
+  {"type":"client_identity","value":"ravenn"},
+  {"type":"client_identity","value":"ravenxd"},
+  {"type":"client_identity","value":"reachmod"},
+  {"type":"client_identity","value":"reaperaddon"},
+  {"type":"client_identity","value":"remixclient"},
+  {"type":"client_identity","value":"richclient"},
+  {"type":"client_identity","value":"rise6"},
+  {"type":"client_identity","value":"riseclient"},
+  {"type":"client_identity","value":"rockstarclient"},
+  {"type":"client_identity","value":"rusherhack"},
+  {"type":"client_identity","value":"salhack"},
+  {"type":"client_identity","value":"saturnaddon"},
+  {"type":"client_identity","value":"screensharebypass"},
+  {"type":"client_identity","value":"scrimclient"},
+  {"type":"client_identity","value":"seppuku"},
+  {"type":"client_identity","value":"serverseeker"},
+  {"type":"client_identity","value":"sessionstealer"},
+  {"type":"client_identity","value":"shieldbreakermod"},
+  {"type":"client_identity","value":"shorelineclient"},
+  {"type":"client_identity","value":"sigmaclient"},
+  {"type":"client_identity","value":"sigmajello"},
+  {"type":"client_identity","value":"silkclient"},
+  {"type":"client_identity","value":"silkghost"},
+  {"type":"client_identity","value":"skilfulclient"},
+  {"type":"client_identity","value":"skilledb"},
+  {"type":"client_identity","value":"skilledb1"},
+  {"type":"client_identity","value":"skilledclient"},
+  {"type":"client_identity","value":"skilledv3"},
+  {"type":"client_identity","value":"skyblockrat"},
+  {"type":"client_identity","value":"slinkyclient"},
+  {"type":"client_identity","value":"slinkyghost"},
+  {"type":"client_identity","value":"slinkyhook"},
+  {"type":"client_identity","value":"slinkyinjector"},
+  {"type":"client_identity","value":"slinkyloader"},
+  {"type":"client_identity","value":"smartmaceswap"},
+  {"type":"client_identity","value":"spearauto"},
+  {"type":"client_identity","value":"spearcheat"},
+  {"type":"client_identity","value":"spearhelper"},
+  {"type":"client_identity","value":"speedautoclicker"},
+  {"type":"client_identity","value":"ssbypass"},
+  {"type":"client_identity","value":"stapmod"},
+  {"type":"client_identity","value":"stardustaddon"},
+  {"type":"client_identity","value":"stunslammacro"},
+  {"type":"client_identity","value":"stunslammer"},
+  {"type":"client_identity","value":"stunslammod"},
+  {"type":"client_identity","value":"swaphelper"},
+  {"type":"client_identity","value":"tanukiaddon"},
+  {"type":"client_identity","value":"tanukihack"},
+  {"type":"client_identity","value":"tarasande","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"client_identity","value":"taunahirat"},
+  {"type":"client_identity","value":"tellybridgemod"},
+  {"type":"client_identity","value":"tenacityclient"},
+  {"type":"client_identity","value":"thunderhack"},
+  {"type":"client_identity","value":"thunderhackrecode"},
+  {"type":"client_identity","value":"tinytask"},
+  {"type":"client_identity","value":"tokengrabber"},
+  {"type":"client_identity","value":"trouserstreak"},
+  {"type":"client_identity","value":"truesightfabric"},
+  {"type":"client_identity","value":"vantageclient"},
+  {"type":"client_identity","value":"vapecracked"},
+  {"type":"client_identity","value":"vapeghost"},
+  {"type":"client_identity","value":"vapeinjector"},
+  {"type":"client_identity","value":"vapelite"},
+  {"type":"client_identity","value":"vapeloader"},
+  {"type":"client_identity","value":"vapev3"},
+  {"type":"client_identity","value":"vapev4"},
+  {"type":"client_identity","value":"vectoraddon"},
+  {"type":"client_identity","value":"vectormeteor"},
+  {"type":"client_identity","value":"venomhack"},
+  {"type":"client_identity","value":"vestigeclient"},
+  {"type":"client_identity","value":"vexclient"},
+  {"type":"client_identity","value":"vibrantclient"},
+  {"type":"client_identity","value":"virginclient"},
+  {"type":"client_identity","value":"wexside"},
+  {"type":"client_identity","value":"wexsideclient"},
+  {"type":"client_identity","value":"whiteoutclient"},
+  {"type":"client_identity","value":"whiteoutghost"},
+  {"type":"client_identity","value":"wildclient"},
+  {"type":"client_identity","value":"wolfram","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"client_identity","value":"wolframclient","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"client_identity","value":"wtapmod"},
+  {"type":"client_identity","value":"wurstclient"},
+  {"type":"client_identity","value":"wweclient"},
+  {"type":"client_identity","value":"xclicker"},
+  {"type":"client_identity","value":"xrayultimatemod"},
+  {"type":"client_identity","value":"zamorozka"},
+  {"type":"client_identity","value":"zenithclient"},
+  {"type":"client_identity","value":"zeonclient"},
+  {"type":"client_identity","value":"zeondevelopment"},
+  {"type":"client_identity","value":"zerodayclient"},
+  {"type":"client_path","value":"anticope/meteor/"},
+  {"type":"client_path","value":"anticope/orion/"},
+  {"type":"client_path","value":"boopx3/prestige/"},
+  {"type":"client_path","value":"cc/breeze/"},
+  {"type":"client_path","value":"com/anubis/"},
+  {"type":"client_path","value":"com/argon/"},
+  {"type":"client_path","value":"com/boze/"},
+  {"type":"client_path","value":"com/catlean/"},
+  {"type":"client_path","value":"com/doomsday/"},
+  {"type":"client_path","value":"com/drip/"},
+  {"type":"client_path","value":"com/entropy/"},
+  {"type":"client_path","value":"com/glazed/"},
+  {"type":"client_path","value":"com/krypton/"},
+  {"type":"client_path","value":"com/meteorclient/"},
+  {"type":"client_path","value":"com/mioclient/"},
+  {"type":"client_path","value":"com/myau/"},
+  {"type":"client_path","value":"com/nursultan/"},
+  {"type":"client_path","value":"com/opal/"},
+  {"type":"client_path","value":"com/prestige/"},
+  {"type":"client_path","value":"com/riseclient/"},
+  {"type":"client_path","value":"com/slinky/"},
+  {"type":"client_path","value":"com/thunderhack/"},
+  {"type":"client_path","value":"com/vape/"},
+  {"type":"client_path","value":"cydhra/vibrant/"},
+  {"type":"client_path","value":"dev/argon/"},
+  {"type":"client_path","value":"dev/boze/"},
+  {"type":"client_path","value":"dev/catlean/"},
+  {"type":"client_path","value":"dev/doomsday/"},
+  {"type":"client_path","value":"dev/krypton/"},
+  {"type":"client_path","value":"dev/mio/"},
+  {"type":"client_path","value":"dev/opal/"},
+  {"type":"client_path","value":"dev/prestige/"},
+  {"type":"client_path","value":"dev/shoreline/"},
+  {"type":"client_path","value":"etianl/trouser/"},
+  {"type":"client_path","value":"gg/vape/"},
+  {"type":"client_path","value":"im/expensive/"},
+  {"type":"client_path","value":"io/github/racoondog/"},
+  {"type":"client_path","value":"kassuk1/blackout/"},
+  {"type":"client_path","value":"kopamed/raven/"},
+  {"type":"client_path","value":"me/anubis/"},
+  {"type":"client_path","value":"me/argon/"},
+  {"type":"client_path","value":"me/boze/"},
+  {"type":"client_path","value":"me/catlean/"},
+  {"type":"client_path","value":"me/deftware/"},
+  {"type":"client_path","value":"me/doomsday/"},
+  {"type":"client_path","value":"me/earth/earthhack/"},
+  {"type":"client_path","value":"me/glazed/"},
+  {"type":"client_path","value":"me/krypton/"},
+  {"type":"client_path","value":"me/mio/"},
+  {"type":"client_path","value":"me/prestige/"},
+  {"type":"client_path","value":"me/slinky/"},
+  {"type":"client_path","value":"me/thunderhack/"},
+  {"type":"client_path","value":"me/vape/"},
+  {"type":"client_path","value":"net/anubis/"},
+  {"type":"client_path","value":"net/argon/"},
+  {"type":"client_path","value":"net/boze/"},
+  {"type":"client_path","value":"net/ccbluex/"},
+  {"type":"client_path","value":"net/doomsday/"},
+  {"type":"client_path","value":"net/futureclient/"},
+  {"type":"client_path","value":"net/krypton/"},
+  {"type":"client_path","value":"net/prestige/"},
+  {"type":"client_path","value":"net/shoreline/"},
+  {"type":"client_path","value":"net/thunderhack/"},
+  {"type":"client_path","value":"net/wurstclient/"},
+  {"type":"client_path","value":"org/anubis/"},
+  {"type":"client_path","value":"org/argon/"},
+  {"type":"client_path","value":"org/bleachhack/"},
+  {"type":"client_path","value":"org/doomsday/"},
+  {"type":"client_path","value":"org/krypton/"},
+  {"type":"client_path","value":"org/prestige/"},
+  {"type":"client_path","value":"org/rusherhack/"},
+  {"type":"client_path","value":"realnnpg/glazed/"},
+  {"type":"client_path","value":"ru/expensive/"},
+  {"type":"client_path","value":"ru/nursultan/"},
+  {"type":"client_path","value":"ru/wexside/"},
+  {"type":"client_path","value":"thunder/hack/"},
+  {"type":"client_path","value":"xyz/anubis/"},
+  {"type":"client_path","value":"xyz/argon/"},
+  {"type":"client_path","value":"xyz/krypton/"},
+  {"type":"client_path","value":"xyz/prestige/"},
+  {"type":"module_high","value":"aimassist"},
+  {"type":"module_high","value":"aimbot"},
+  {"type":"module_high","value":"aimlock","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_high","value":"airplace","origin":"3.0"},
+  {"type":"module_high","value":"airstuck","origin":"3.0"},
+  {"type":"module_high","value":"anchoraura"},
+  {"type":"module_high","value":"anchormacro"},
+  {"type":"module_high","value":"anticactus","origin":"3.0"},
+  {"type":"module_high","value":"antikb"},
+  {"type":"module_high","value":"antiknockback"},
+  {"type":"module_high","value":"antisurround","origin":"3.0"},
+  {"type":"module_high","value":"antivanish"},
+  {"type":"module_high","value":"antivel"},
+  {"type":"module_high","value":"antivelocity"},
+  {"type":"module_high","value":"attributeswap"},
+  {"type":"module_high","value":"attributeswapper"},
+  {"type":"module_high","value":"autoanchor"},
+  {"type":"module_high","value":"autoarmor"},
+  {"type":"module_high","value":"autoblock"},
+  {"type":"module_high","value":"autobreach"},
+  {"type":"module_high","value":"autobridge"},
+  {"type":"module_high","value":"autocart"},
+  {"type":"module_high","value":"autocity"},
+  {"type":"module_high","value":"autoclick"},
+  {"type":"module_high","value":"autoclicker"},
+  {"type":"module_high","value":"autoclutch"},
+  {"type":"module_high","value":"autocobweb"},
+  {"type":"module_high","value":"autocrystal"},
+  {"type":"module_high","value":"autodtap"},
+  {"type":"module_high","value":"autohitcrystal"},
+  {"type":"module_high","value":"autoinventorytotem"},
+  {"type":"module_high","value":"autoleave","origin":"3.0"},
+  {"type":"module_high","value":"autolungeswap"},
+  {"type":"module_high","value":"automace"},
+  {"type":"module_high","value":"automlg"},
+  {"type":"module_high","value":"autoobsidian","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_high","value":"autopearl"},
+  {"type":"module_high","value":"autopot"},
+  {"type":"module_high","value":"autoshield"},
+  {"type":"module_high","value":"autoshieldbreak"},
+  {"type":"module_high","value":"autospear"},
+  {"type":"module_high","value":"autostunslam"},
+  {"type":"module_high","value":"autosword","origin":"3.0"},
+  {"type":"module_high","value":"autototem"},
+  {"type":"module_high","value":"autotrap"},
+  {"type":"module_high","value":"autoweb"},
+  {"type":"module_high","value":"autowindcharge"},
+  {"type":"module_high","value":"autoxp","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_high","value":"baritone"},
+  {"type":"module_high","value":"basefinder"},
+  {"type":"module_high","value":"bedaura"},
+  {"type":"module_high","value":"bedesp","origin":"3.0"},
+  {"type":"module_high","value":"bhop","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_high","value":"blinkhack"},
+  {"type":"module_high","value":"blockesp"},
+  {"type":"module_high","value":"bowaimbot"},
+  {"type":"module_high","value":"breachmacro"},
+  {"type":"module_high","value":"breachswap"},
+  {"type":"module_high","value":"bridgeassist"},
+  {"type":"module_high","value":"bunnyhop","origin":"3.0"},
+  {"type":"module_high","value":"butterflyclick"},
+  {"type":"module_high","value":"butterflymacro"},
+  {"type":"module_high","value":"cartmacro"},
+  {"type":"module_high","value":"cavefinder"},
+  {"type":"module_high","value":"cevbreaker"},
+  {"type":"module_high","value":"chatspam","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_high","value":"chestesp"},
+  {"type":"module_high","value":"cheststealer"},
+  {"type":"module_high","value":"cityesp","origin":"3.0"},
+  {"type":"module_high","value":"clickgui"},
+  {"type":"module_high","value":"cobwebmacro"},
+  {"type":"module_high","value":"coordexploit"},
+  {"type":"module_high","value":"criticalhack"},
+  {"type":"module_high","value":"crystalaura"},
+  {"type":"module_high","value":"crystalmacro"},
+  {"type":"module_high","value":"crystaloptimizer"},
+  {"type":"module_high","value":"crystalpvp"},
+  {"type":"module_high","value":"densitymacro"},
+  {"type":"module_high","value":"densityswap"},
+  {"type":"module_high","value":"doublehand"},
+  {"type":"module_high","value":"dragclickmacro"},
+  {"type":"module_high","value":"elytraboost","origin":"3.0"},
+  {"type":"module_high","value":"elytraflight","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_high","value":"elytramace"},
+  {"type":"module_high","value":"elytratarget"},
+  {"type":"module_high","value":"entityesp"},
+  {"type":"module_high","value":"espbox"},
+  {"type":"module_high","value":"fakelag"},
+  {"type":"module_high","value":"fastanchor"},
+  {"type":"module_high","value":"fastbow"},
+  {"type":"module_high","value":"fastbreak"},
+  {"type":"module_high","value":"fastcrystal"},
+  {"type":"module_high","value":"fastexp","origin":"3.0"},
+  {"type":"module_high","value":"fastplace"},
+  {"type":"module_high","value":"fasttotem"},
+  {"type":"module_high","value":"fastxp","origin":"3.0"},
+  {"type":"module_high","value":"fightbot"},
+  {"type":"module_high","value":"flyhack"},
+  {"type":"module_high","value":"forceop","origin":"3.0"},
+  {"type":"module_high","value":"godbridge"},
+  {"type":"module_high","value":"hclip","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_high","value":"highwaybuilder"},
+  {"type":"module_high","value":"hitcrystal"},
+  {"type":"module_high","value":"hitreach"},
+  {"type":"module_high","value":"hitselect"},
+  {"type":"module_high","value":"holeesp"},
+  {"type":"module_high","value":"holefiller"},
+  {"type":"module_high","value":"holesnap","origin":"3.0"},
+  {"type":"module_high","value":"instantmine","origin":"3.0"},
+  {"type":"module_high","value":"invmanager"},
+  {"type":"module_high","value":"itemesp"},
+  {"type":"module_high","value":"itemgenerator","origin":"3.0"},
+  {"type":"module_high","value":"jesuswalk"},
+  {"type":"module_high","value":"jitterclick"},
+  {"type":"module_high","value":"jnativehook"},
+  {"type":"module_high","value":"jumpreset"},
+  {"type":"module_high","value":"keepsprint"},
+  {"type":"module_high","value":"killaura"},
+  {"type":"module_high","value":"legittotem"},
+  {"type":"module_high","value":"logoutspots","origin":"3.0"},
+  {"type":"module_high","value":"lungemacro"},
+  {"type":"module_high","value":"lungeswap"},
+  {"type":"module_high","value":"maceaura"},
+  {"type":"module_high","value":"macehelper"},
+  {"type":"module_high","value":"macekill"},
+  {"type":"module_high","value":"macemacro"},
+  {"type":"module_high","value":"maceswap"},
+  {"type":"module_high","value":"macetrigger"},
+  {"type":"module_high","value":"multiaura"},
+  {"type":"module_high","value":"nameprotect","origin":"3.0"},
+  {"type":"module_high","value":"nametagshack"},
+  {"type":"module_high","value":"noclickdelay","origin":"3.0"},
+  {"type":"module_high","value":"nofall"},
+  {"type":"module_high","value":"nohitdelay"},
+  {"type":"module_high","value":"nojumpdelay","origin":"3.0"},
+  {"type":"module_high","value":"norotate"},
+  {"type":"module_high","value":"noslow"},
+  {"type":"module_high","value":"noweb"},
+  {"type":"module_high","value":"oresim"},
+  {"type":"module_high","value":"packetfly"},
+  {"type":"module_high","value":"packetmine"},
+  {"type":"module_high","value":"palettenewchunks"},
+  {"type":"module_high","value":"pearlcatcher"},
+  {"type":"module_high","value":"pearlclutch"},
+  {"type":"module_high","value":"pearlmacro"},
+  {"type":"module_high","value":"phasehack"},
+  {"type":"module_high","value":"pingspoof"},
+  {"type":"module_high","value":"pistonaura"},
+  {"type":"module_high","value":"playeresp"},
+  {"type":"module_high","value":"portalesp","origin":"3.0"},
+  {"type":"module_high","value":"potmacro"},
+  {"type":"module_high","value":"reachexpand"},
+  {"type":"module_high","value":"reachhack"},
+  {"type":"module_high","value":"reachpatch"},
+  {"type":"module_high","value":"refillmacro"},
+  {"type":"module_high","value":"remoteview","origin":"3.0"},
+  {"type":"module_high","value":"reversestep","origin":"3.0"},
+  {"type":"module_high","value":"safewalk"},
+  {"type":"module_high","value":"scaffoldwalk"},
+  {"type":"module_high","value":"selfdestruct"},
+  {"type":"module_high","value":"selftrap"},
+  {"type":"module_high","value":"servercrasher"},
+  {"type":"module_high","value":"shieldbreaker"},
+  {"type":"module_high","value":"silentaim"},
+  {"type":"module_high","value":"silentaura"},
+  {"type":"module_high","value":"smoothaim"},
+  {"type":"module_high","value":"spearaim"},
+  {"type":"module_high","value":"spearaura"},
+  {"type":"module_high","value":"spearkill"},
+  {"type":"module_high","value":"spearmacro"},
+  {"type":"module_high","value":"spearreach"},
+  {"type":"module_high","value":"spearswap"},
+  {"type":"module_high","value":"spearswapper"},
+  {"type":"module_high","value":"speartrigger"},
+  {"type":"module_high","value":"speedhack","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_high","value":"speedmine"},
+  {"type":"module_high","value":"stap"},
+  {"type":"module_high","value":"stapmacro"},
+  {"type":"module_high","value":"stashfinder"},
+  {"type":"module_high","value":"stephack"},
+  {"type":"module_high","value":"storageesp"},
+  {"type":"module_high","value":"stunslam"},
+  {"type":"module_high","value":"tellybridge"},
+  {"type":"module_high","value":"timerhack"},
+  {"type":"module_high","value":"tntaura"},
+  {"type":"module_high","value":"totemmacro"},
+  {"type":"module_high","value":"tpaura"},
+  {"type":"module_high","value":"tracersesp"},
+  {"type":"module_high","value":"triggerbot"},
+  {"type":"module_high","value":"vclip","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_high","value":"velocityreduce"},
+  {"type":"module_high","value":"wallhack"},
+  {"type":"module_high","value":"webaura"},
+  {"type":"module_high","value":"webmacro"},
+  {"type":"module_high","value":"windchargemacro"},
+  {"type":"module_high","value":"wtap"},
+  {"type":"module_high","value":"wtapmacro"},
+  {"type":"module_contextual","value":"activemodules"},
+  {"type":"module_contextual","value":"aimbotfov"},
+  {"type":"module_contextual","value":"aimbotsmooth"},
+  {"type":"module_contextual","value":"airjump"},
+  {"type":"module_contextual","value":"antiafkbypass"},
+  {"type":"module_contextual","value":"antiblind"},
+  {"type":"module_contextual","value":"antibot"},
+  {"type":"module_contextual","value":"antifire"},
+  {"type":"module_contextual","value":"antihunger"},
+  {"type":"module_contextual","value":"antivoid"},
+  {"type":"module_contextual","value":"antiweb"},
+  {"type":"module_contextual","value":"autoarmorswap"},
+  {"type":"module_contextual","value":"autobreed"},
+  {"type":"module_contextual","value":"autodisconnect"},
+  {"type":"module_contextual","value":"autoeat"},
+  {"type":"module_contextual","value":"autofarm"},
+  {"type":"module_contextual","value":"autogapple"},
+  {"type":"module_contextual","value":"autoheal"},
+  {"type":"module_contextual","value":"autolog"},
+  {"type":"module_contextual","value":"automine"},
+  {"type":"module_contextual","value":"autorespawn"},
+  {"type":"module_contextual","value":"autosoup"},
+  {"type":"module_contextual","value":"autosprintcheat"},
+  {"type":"module_contextual","value":"autoswitch"},
+  {"type":"module_contextual","value":"autotool"},
+  {"type":"module_contextual","value":"autowalk","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_contextual","value":"autoweapon"},
+  {"type":"module_contextual","value":"bednuker"},
+  {"type":"module_contextual","value":"boatfly"},
+  {"type":"module_contextual","value":"bowspam"},
+  {"type":"module_contextual","value":"burrow"},
+  {"type":"module_contextual","value":"cameraclip"},
+  {"type":"module_contextual","value":"cartpvp"},
+  {"type":"module_contextual","value":"chams"},
+  {"type":"module_contextual","value":"chestaura"},
+  {"type":"module_contextual","value":"combataura"},
+  {"type":"module_contextual","value":"creativeflight"},
+  {"type":"module_contextual","value":"criticals"},
+  {"type":"module_contextual","value":"crystalbreak"},
+  {"type":"module_contextual","value":"crystalplace"},
+  {"type":"module_contextual","value":"damageboost"},
+  {"type":"module_contextual","value":"disabler"},
+  {"type":"module_contextual","value":"eaglebridge"},
+  {"type":"module_contextual","value":"elytratweaks"},
+  {"type":"module_contextual","value":"entitycontrol"},
+  {"type":"module_contextual","value":"esptracers"},
+  {"type":"module_contextual","value":"fasteat"},
+  {"type":"module_contextual","value":"fastfall","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"module_contextual","value":"fastladder"},
+  {"type":"module_contextual","value":"faststop"},
+  {"type":"module_contextual","value":"fastuse"},
+  {"type":"module_contextual","value":"flightbypass"},
+  {"type":"module_contextual","value":"flybypass"},
+  {"type":"module_contextual","value":"ghosthand"},
+  {"type":"module_contextual","value":"glidehack"},
+  {"type":"module_contextual","value":"highjump"},
+  {"type":"module_contextual","value":"hitboxheight"},
+  {"type":"module_contextual","value":"hitboxwidth"},
+  {"type":"module_contextual","value":"hudeditor"},
+  {"type":"module_contextual","value":"invcleaner"},
+  {"type":"module_contextual","value":"inventorymanager"},
+  {"type":"module_contextual","value":"itemscrollermacro"},
+  {"type":"module_contextual","value":"killaurarange"},
+  {"type":"module_contextual","value":"knockbackhorizontal"},
+  {"type":"module_contextual","value":"knockbackvertical"},
+  {"type":"module_contextual","value":"lagswitch"},
+  {"type":"module_contextual","value":"legitscaffold"},
+  {"type":"module_contextual","value":"liquidinteract"},
+  {"type":"module_contextual","value":"liquidwalk"},
+  {"type":"module_contextual","value":"macedmg"},
+  {"type":"module_contextual","value":"middleclickfriend"},
+  {"type":"module_contextual","value":"middleclickpearl"},
+  {"type":"module_contextual","value":"mobaura"},
+  {"type":"module_contextual","value":"modulemanager"},
+  {"type":"module_contextual","value":"multitask"},
+  {"type":"module_contextual","value":"noclip"},
+  {"type":"module_contextual","value":"nohurtcam"},
+  {"type":"module_contextual","value":"nopush"},
+  {"type":"module_contextual","value":"noslowdown"},
+  {"type":"module_contextual","value":"noswing"},
+  {"type":"module_contextual","value":"nuker"},
+  {"type":"module_contextual","value":"offhandtotem"},
+  {"type":"module_contextual","value":"packetcancel"},
+  {"type":"module_contextual","value":"packetlogger"},
+  {"type":"module_contextual","value":"parkourbot"},
+  {"type":"module_contextual","value":"pearlcatch"},
+  {"type":"module_contextual","value":"pearlphase"},
+  {"type":"module_contextual","value":"phaseclip"},
+  {"type":"module_contextual","value":"pitchspoof"},
+  {"type":"module_contextual","value":"playerdetector"},
+  {"type":"module_contextual","value":"playerfinder"},
+  {"type":"module_contextual","value":"radarhud"},
+  {"type":"module_contextual","value":"rotationsmanager"},
+  {"type":"module_contextual","value":"rotationspoof"},
+  {"type":"module_contextual","value":"scaffoldexpand"},
+  {"type":"module_contextual","value":"scaffoldtower"},
+  {"type":"module_contextual","value":"selffill"},
+  {"type":"module_contextual","value":"selfweb"},
+  {"type":"module_contextual","value":"silentrotations"},
+  {"type":"module_contextual","value":"silentswap"},
+  {"type":"module_contextual","value":"sneakhack"},
+  {"type":"module_contextual","value":"spammer"},
+  {"type":"module_contextual","value":"speedbypass"},
+  {"type":"module_contextual","value":"spiderclimb"},
+  {"type":"module_contextual","value":"sprintomni"},
+  {"type":"module_contextual","value":"strafehack"},
+  {"type":"module_contextual","value":"targethud"},
+  {"type":"module_contextual","value":"targetstrafe"},
+  {"type":"module_contextual","value":"throwpot"},
+  {"type":"module_contextual","value":"timerspeed"},
+  {"type":"module_contextual","value":"totemfailsafe"},
+  {"type":"module_contextual","value":"towerhack"},
+  {"type":"module_contextual","value":"tracers"},
+  {"type":"module_contextual","value":"trajectories"},
+  {"type":"module_contextual","value":"triggerdelay"},
+  {"type":"module_contextual","value":"velocityh"},
+  {"type":"module_contextual","value":"velocityv"},
+  {"type":"module_contextual","value":"yawspoof"},
+  {"type":"common_word","value":"arraylist"},
+  {"type":"common_word","value":"autobuild"},
+  {"type":"common_word","value":"autoswap"},
+  {"type":"common_word","value":"backtrack"},
+  {"type":"common_word","value":"blink"},
+  {"type":"common_word","value":"blockreach"},
+  {"type":"common_word","value":"breadcrumbs"},
+  {"type":"common_word","value":"elytrafly"},
+  {"type":"common_word","value":"entityreach"},
+  {"type":"common_word","value":"entityspeed"},
+  {"type":"common_word","value":"fakeplayer"},
+  {"type":"common_word","value":"hitbox"},
+  {"type":"common_word","value":"hitboxes"},
+  {"type":"common_word","value":"hitboxsize"},
+  {"type":"common_word","value":"hurttime"},
+  {"type":"common_word","value":"longjump"},
+  {"type":"common_word","value":"modulelist"},
+  {"type":"common_word","value":"nametags"},
+  {"type":"common_word","value":"newchunks"},
+  {"type":"common_word","value":"noknockback"},
+  {"type":"common_word","value":"norender"},
+  {"type":"common_word","value":"packetdelay"},
+  {"type":"common_word","value":"quiver"},
+  {"type":"common_word","value":"reach"},
+  {"type":"common_word","value":"reachdistance"},
+  {"type":"common_word","value":"scaffold"},
+  {"type":"common_word","value":"surround"},
+  {"type":"common_word","value":"velocity"},
+  {"type":"common_word","value":"xray"},
+  {"type":"restricted_mod","value":"antiafk","group":"afk_automation"},
+  {"type":"restricted_mod","value":"autofish","group":"afk_automation"},
+  {"type":"restricted_mod","value":"autoreconnect","group":"afk_automation"},
+  {"type":"restricted_mod","value":"autorefill","group":"inventory_automation"},
+  {"type":"restricted_mod","value":"betterpvp","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"bookbot","group":"afk_automation"},
+  {"type":"restricted_mod","value":"caveradar","group":"radar_intel"},
+  {"type":"restricted_mod","value":"chestsearch","group":"storage_intel"},
+  {"type":"restricted_mod","value":"chesttracker","group":"storage_intel"},
+  {"type":"restricted_mod","value":"chunktracer","group":"world_intel"},
+  {"type":"restricted_mod","value":"clearlava","group":"vision_assist"},
+  {"type":"restricted_mod","value":"cutthrough","group":"movement_assist"},
+  {"type":"restricted_mod","value":"damageindicator","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"damageindicators","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"easyplace","group":"building_automation"},
+  {"type":"restricted_mod","value":"entityhighlighter","group":"radar_intel"},
+  {"type":"restricted_mod","value":"entityoutliner","group":"radar_intel"},
+  {"type":"restricted_mod","value":"entityradar","group":"radar_intel"},
+  {"type":"restricted_mod","value":"freecam","group":"camera_assist","tags":["common_word"]},
+  {"type":"restricted_mod","value":"freelookbypass","group":"camera_assist"},
+  {"type":"restricted_mod","value":"fullbright","group":"vision_assist"},
+  {"type":"restricted_mod","value":"fullbrightub","group":"vision_assist"},
+  {"type":"restricted_mod","value":"gammabright","group":"vision_assist"},
+  {"type":"restricted_mod","value":"gammautils","group":"vision_assist"},
+  {"type":"restricted_mod","value":"healthbar","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"healthindicator","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"healthindicators","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"hotbaroptimizer","group":"inventory_automation"},
+  {"type":"restricted_mod","value":"inventorymove","group":"movement_assist"},
+  {"type":"restricted_mod","value":"inventoryprofilesnext","group":"inventory_automation"},
+  {"type":"restricted_mod","value":"inventorywalk","group":"movement_assist"},
+  {"type":"restricted_mod","value":"invmove","group":"movement_assist"},
+  {"type":"restricted_mod","value":"invwalk","group":"movement_assist"},
+  {"type":"restricted_mod","value":"itemscroller","group":"inventory_automation"},
+  {"type":"restricted_mod","value":"journeymapradar","group":"radar_intel"},
+  {"type":"restricted_mod","value":"lavaclearview","group":"vision_assist"},
+  {"type":"restricted_mod","value":"liquidfiller","group":"building_automation"},
+  {"type":"restricted_mod","value":"litematicaeasyplace","group":"building_automation"},
+  {"type":"restricted_mod","value":"litematicaprinter","group":"building_automation"},
+  {"type":"restricted_mod","value":"mobradar","group":"radar_intel"},
+  {"type":"restricted_mod","value":"mousewheelie","group":"inventory_automation","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"restricted_mod","value":"neathealth","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"nofog","group":"vision_assist"},
+  {"type":"restricted_mod","value":"nooverlay","group":"vision_assist","tags":["common_word"]},
+  {"type":"restricted_mod","value":"nopumpkin","group":"vision_assist"},
+  {"type":"restricted_mod","value":"pingequalizer","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"playerhealthindicators","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"playerlocator","group":"radar_intel"},
+  {"type":"restricted_mod","value":"potionrefill","group":"inventory_automation"},
+  {"type":"restricted_mod","value":"radarminimap","group":"radar_intel"},
+  {"type":"restricted_mod","value":"seedcracker","group":"world_intel"},
+  {"type":"restricted_mod","value":"seedcrackerx","group":"world_intel"},
+  {"type":"restricted_mod","value":"shulkerpeek","group":"storage_intel"},
+  {"type":"restricted_mod","value":"soundesp","group":"radar_intel"},
+  {"type":"restricted_mod","value":"torohealth","group":"pvp_assist"},
+  {"type":"restricted_mod","value":"tweakermore","group":"building_automation","origin":"3.0"},
+  {"type":"restricted_mod","value":"tweakeroo","group":"building_automation"},
+  {"type":"restricted_mod","value":"tweakeroofabric","group":"building_automation"},
+  {"type":"restricted_mod","value":"voxelmap","group":"map_utility"},
+  {"type":"restricted_mod","value":"wdl","group":"world_intel","match":"exact_constant","scope":["mod_id"]},
+  {"type":"restricted_mod","value":"worlddownloader","group":"world_intel"},
+  {"type":"restricted_mod","value":"xaeroradar","group":"radar_intel"},
+  {"type":"cluster_term","value":"aac","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"attackrange","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"blockhit","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"breakblocks","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"butterfly","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"dragclick","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"grim","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"hurttime","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"ignoreteammates","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"intave","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"inventoryfill","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"jitter","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"karhu","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"matrix","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"maxcps","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"mincps","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"movecorrection","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"multitarget","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"ncp","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"nocheatplus","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"polar","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"randomization","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"rotationspeed","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"silentrotations","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"spartan","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"swingrange","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"targetpriority","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"themis","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"throughwalls","cluster":"killaura_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"verus","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"vulcan","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"watchdog","cluster":"anticheat_modes","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"cluster_term","value":"weaponsonly","cluster":"autoclicker_settings","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"domain_cheat","value":"anticope.pages.dev"},
+  {"type":"domain_cheat","value":"anubisclient.com"},
+  {"type":"domain_cheat","value":"anubisclient.tech"},
+  {"type":"domain_cheat","value":"anubisclient.win"},
+  {"type":"domain_cheat","value":"argon-client.com"},
+  {"type":"domain_cheat","value":"argonclient.com"},
+  {"type":"domain_cheat","value":"aristois.net"},
+  {"type":"domain_cheat","value":"astolfo.lgbt"},
+  {"type":"domain_cheat","value":"augustus.club"},
+  {"type":"domain_cheat","value":"bleachhack.org"},
+  {"type":"domain_cheat","value":"boze.dev"},
+  {"type":"domain_cheat","value":"bozeclient.com"},
+  {"type":"domain_cheat","value":"breeze.rip"},
+  {"type":"domain_cheat","value":"catlean.ru"},
+  {"type":"domain_cheat","value":"catlean.su"},
+  {"type":"domain_cheat","value":"cipherclient.net"},
+  {"type":"domain_cheat","value":"crypt.rip"},
+  {"type":"domain_cheat","value":"donutsmp-clients.com"},
+  {"type":"domain_cheat","value":"doomsdayclient.com"},
+  {"type":"domain_cheat","value":"doomsdayclient.net"},
+  {"type":"domain_cheat","value":"dreamclient.xyz"},
+  {"type":"domain_cheat","value":"drip.gg"},
+  {"type":"domain_cheat","value":"drip.rip"},
+  {"type":"domain_cheat","value":"entropy.club"},
+  {"type":"domain_cheat","value":"entropy.rip"},
+  {"type":"domain_cheat","value":"entropyclient.net"},
+  {"type":"domain_cheat","value":"expensive.fun"},
+  {"type":"domain_cheat","value":"fdpinfo.github.io"},
+  {"type":"domain_cheat","value":"futureclient.net"},
+  {"type":"domain_cheat","value":"futureclient.org"},
+  {"type":"domain_cheat","value":"glazedclient.com"},
+  {"type":"domain_cheat","value":"haruclient.com"},
+  {"type":"domain_cheat","value":"hovac.lol"},
+  {"type":"domain_cheat","value":"impactclient.net"},
+  {"type":"domain_cheat","value":"impactclient.org"},
+  {"type":"domain_cheat","value":"inertia.rip"},
+  {"type":"domain_cheat","value":"intent.rip"},
+  {"type":"domain_cheat","value":"intent.store"},
+  {"type":"domain_cheat","value":"karma.gg"},
+  {"type":"domain_cheat","value":"karma.rip"},
+  {"type":"domain_cheat","value":"koid.club"},
+  {"type":"domain_cheat","value":"konasclient.com"},
+  {"type":"domain_cheat","value":"kryptonclient.com"},
+  {"type":"domain_cheat","value":"kryptonclient.org"},
+  {"type":"domain_cheat","value":"liquidbounce.net"},
+  {"type":"domain_cheat","value":"liquidbounce.org"},
+  {"type":"domain_cheat","value":"matrixclient.me"},
+  {"type":"domain_cheat","value":"meteoraddons.com"},
+  {"type":"domain_cheat","value":"meteorclient.com"},
+  {"type":"domain_cheat","value":"meteorclient.org"},
+  {"type":"domain_cheat","value":"mioclient.me"},
+  {"type":"domain_cheat","value":"moonclient.xyz"},
+  {"type":"domain_cheat","value":"myau.gg"},
+  {"type":"domain_cheat","value":"myauclient.com"},
+  {"type":"domain_cheat","value":"novoline.lol"},
+  {"type":"domain_cheat","value":"novoline.wtf"},
+  {"type":"domain_cheat","value":"nursultan.fun"},
+  {"type":"domain_cheat","value":"nursultan.ru"},
+  {"type":"domain_cheat","value":"opalclient.com"},
+  {"type":"domain_cheat","value":"phant0m.org"},
+  {"type":"domain_cheat","value":"phantomclient.net"},
+  {"type":"domain_cheat","value":"prestige.gg"},
+  {"type":"domain_cheat","value":"prestige.net"},
+  {"type":"domain_cheat","value":"prestige.rip"},
+  {"type":"domain_cheat","value":"prestige.vip"},
+  {"type":"domain_cheat","value":"prestigeclient.net"},
+  {"type":"domain_cheat","value":"prestigeclient.vip"},
+  {"type":"domain_cheat","value":"pyroclient.com"},
+  {"type":"domain_cheat","value":"ravenb4.com"},
+  {"type":"domain_cheat","value":"riseclient.com"},
+  {"type":"domain_cheat","value":"riseclient.net"},
+  {"type":"domain_cheat","value":"rusherhack.com"},
+  {"type":"domain_cheat","value":"rusherhack.org"},
+  {"type":"domain_cheat","value":"shorelineclient.com"},
+  {"type":"domain_cheat","value":"silkhack.xyz"},
+  {"type":"domain_cheat","value":"slinky.gg"},
+  {"type":"domain_cheat","value":"slinky.rip"},
+  {"type":"domain_cheat","value":"thunderhack.net"},
+  {"type":"domain_cheat","value":"vantage.rip"},
+  {"type":"domain_cheat","value":"vape.cc"},
+  {"type":"domain_cheat","value":"vape.club"},
+  {"type":"domain_cheat","value":"vape.gg"},
+  {"type":"domain_cheat","value":"vape.rip"},
+  {"type":"domain_cheat","value":"venomhack.com"},
+  {"type":"domain_cheat","value":"wexside.ru"},
+  {"type":"domain_cheat","value":"whiteout.gg"},
+  {"type":"domain_cheat","value":"whiteout.lol"},
+  {"type":"domain_cheat","value":"wurst.wiki"},
+  {"type":"domain_cheat","value":"wurstclient.net"},
+  {"type":"domain_cheat","value":"wurstclient.org"},
+  {"type":"domain_cheat","value":"zenithclient.com"},
+  {"type":"domain_forum","value":"blackspigot.com"},
+  {"type":"domain_forum","value":"blast.hk"},
+  {"type":"domain_forum","value":"cheatglobal.com"},
+  {"type":"domain_forum","value":"cracked.io"},
+  {"type":"domain_forum","value":"directleaks.to"},
+  {"type":"domain_forum","value":"elitepvpers.com"},
+  {"type":"domain_forum","value":"lolz.live"},
+  {"type":"domain_forum","value":"mpgh.net"},
+  {"type":"domain_forum","value":"nulled.to"},
+  {"type":"domain_forum","value":"unknowncheats.me"},
+  {"type":"domain_forum","value":"yougame.biz"},
+  {"type":"domain_forum","value":"zelenka.guru"},
+  {"type":"domain_alt","value":"easymc.io"},
+  {"type":"domain_alt","value":"kingalts.shop"},
+  {"type":"domain_alt","value":"mcleaks.net"},
+  {"type":"domain_alt","value":"thealtening.com"},
+  {"type":"domain_tool","value":"cheatengine.org"},
+  {"type":"domain_tool","value":"opautoclicker.com"},
+  {"type":"domain_tool","value":"tinytask.net"},
+  {"type":"domain_tool","value":"xclicker.xyz"},
+  {"type":"origin_trusted","value":"adoptium.net"},
+  {"type":"origin_trusted","value":"atlauncher.com"},
+  {"type":"origin_trusted","value":"azul.com"},
+  {"type":"origin_trusted","value":"badlion.net"},
+  {"type":"origin_trusted","value":"bell-sw.com"},
+  {"type":"origin_trusted","value":"caffeinemc.net"},
+  {"type":"origin_trusted","value":"cdn.modrinth.com"},
+  {"type":"origin_trusted","value":"curseforge.com"},
+  {"type":"origin_trusted","value":"edge.forgecdn.net"},
+  {"type":"origin_trusted","value":"fabricmc.net"},
+  {"type":"origin_trusted","value":"fabricmc.org"},
+  {"type":"origin_trusted","value":"feathermc.com"},
+  {"type":"origin_trusted","value":"feed-the-beast.com"},
+  {"type":"origin_trusted","value":"files.minecraftforge.net"},
+  {"type":"origin_trusted","value":"forgecdn.net"},
+  {"type":"origin_trusted","value":"github.com/caffeinemc/"},
+  {"type":"origin_trusted","value":"github.com/fabricmc/"},
+  {"type":"origin_trusted","value":"github.com/irisshaders/"},
+  {"type":"origin_trusted","value":"github.com/minecraftforge/"},
+  {"type":"origin_trusted","value":"github.com/modrinth/"},
+  {"type":"origin_trusted","value":"github.com/neoforged/"},
+  {"type":"origin_trusted","value":"github.com/prismlauncher/"},
+  {"type":"origin_trusted","value":"github.com/quiltmc/"},
+  {"type":"origin_trusted","value":"github.com/terraformersmc/"},
+  {"type":"origin_trusted","value":"irisshaders.dev"},
+  {"type":"origin_trusted","value":"labymod.net"},
+  {"type":"origin_trusted","value":"legacyfabric.net"},
+  {"type":"origin_trusted","value":"lunarclient.com"},
+  {"type":"origin_trusted","value":"maven.fabricmc.net"},
+  {"type":"origin_trusted","value":"maven.modrinth.com"},
+  {"type":"origin_trusted","value":"maven.neoforged.net"},
+  {"type":"origin_trusted","value":"maven.quiltmc.org"},
+  {"type":"origin_trusted","value":"maven.shedaniel.me"},
+  {"type":"origin_trusted","value":"maven.terraformersmc.com"},
+  {"type":"origin_trusted","value":"mediafilez.forgecdn.net"},
+  {"type":"origin_trusted","value":"minecraft.net"},
+  {"type":"origin_trusted","value":"minecraftforge.net"},
+  {"type":"origin_trusted","value":"modpacks.ch"},
+  {"type":"origin_trusted","value":"modrinth.com"},
+  {"type":"origin_trusted","value":"mojang.com"},
+  {"type":"origin_trusted","value":"multimc.org"},
+  {"type":"origin_trusted","value":"neoforged.net"},
+  {"type":"origin_trusted","value":"neoforged.org"},
+  {"type":"origin_trusted","value":"optifine.net"},
+  {"type":"origin_trusted","value":"ornithemc.net"},
+  {"type":"origin_trusted","value":"piston-data.mojang.com"},
+  {"type":"origin_trusted","value":"piston-meta.mojang.com"},
+  {"type":"origin_trusted","value":"prismlauncher.org"},
+  {"type":"origin_trusted","value":"quiltmc.org"},
+  {"type":"origin_trusted","value":"resources.download.minecraft.net"},
+  {"type":"origin_standard","value":"adoptium.net"},
+  {"type":"origin_standard","value":"authserver.mojang.com","origin":"3.0"},
+  {"type":"origin_standard","value":"badlion.net"},
+  {"type":"origin_standard","value":"caffeinemc.net"},
+  {"type":"origin_standard","value":"cdn.modrinth.com"},
+  {"type":"origin_standard","value":"curseforge.com"},
+  {"type":"origin_standard","value":"fabricmc.net"},
+  {"type":"origin_standard","value":"irisshaders.dev"},
+  {"type":"origin_standard","value":"login.live.com","origin":"3.0"},
+  {"type":"origin_standard","value":"login.microsoftonline.com","origin":"3.0"},
+  {"type":"origin_standard","value":"lunarclient.com"},
+  {"type":"origin_standard","value":"microsoft.com"},
+  {"type":"origin_standard","value":"minecraft.net"},
+  {"type":"origin_standard","value":"minecraftforge.net"},
+  {"type":"origin_standard","value":"minecraftservices.com"},
+  {"type":"origin_standard","value":"modrinth.com"},
+  {"type":"origin_standard","value":"mojang.com"},
+  {"type":"origin_standard","value":"neoforged.net"},
+  {"type":"origin_standard","value":"optifine.net"},
+  {"type":"origin_standard","value":"prismlauncher.org"},
+  {"type":"origin_standard","value":"quiltmc.org"},
+  {"type":"origin_standard","value":"sessionserver.mojang.com","origin":"3.0"},
+  {"type":"origin_standard","value":"xboxlive.com"},
+  {"type":"origin_suspicious","value":"0x0.st"},
+  {"type":"origin_suspicious","value":"1fichier.com","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"origin_suspicious","value":"anonfiles.","match":"label_prefix"},
+  {"type":"origin_suspicious","value":"bayfiles.com"},
+  {"type":"origin_suspicious","value":"buzzheavier.com"},
+  {"type":"origin_suspicious","value":"catbox.moe"},
+  {"type":"origin_suspicious","value":"dosya.co"},
+  {"type":"origin_suspicious","value":"dosya.tc"},
+  {"type":"origin_suspicious","value":"dpaste.org"},
+  {"type":"origin_suspicious","value":"duckdns.org"},
+  {"type":"origin_suspicious","value":"file.io"},
+  {"type":"origin_suspicious","value":"ghostbin.","match":"label_prefix"},
+  {"type":"origin_suspicious","value":"gofile.io"},
+  {"type":"origin_suspicious","value":"hastebin.com"},
+  {"type":"origin_suspicious","value":"krakenfiles.com"},
+  {"type":"origin_suspicious","value":"litterbox.catbox.moe"},
+  {"type":"origin_suspicious","value":"localtunnel.me"},
+  {"type":"origin_suspicious","value":"ngrok-free.app"},
+  {"type":"origin_suspicious","value":"ngrok.io"},
+  {"type":"origin_suspicious","value":"no-ip.","match":"label_prefix"},
+  {"type":"origin_suspicious","value":"paste.ee"},
+  {"type":"origin_suspicious","value":"pixeldrain.com"},
+  {"type":"origin_suspicious","value":"pomf2.lain.la"},
+  {"type":"origin_suspicious","value":"rentry.co"},
+  {"type":"origin_suspicious","value":"sendspace.com"},
+  {"type":"origin_suspicious","value":"serveo.net"},
+  {"type":"origin_suspicious","value":"temp.sh","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"origin_suspicious","value":"transfer.sh"},
+  {"type":"origin_suspicious","value":"trycloudflare.com"},
+  {"type":"origin_suspicious","value":"turbobit.net"},
+  {"type":"origin_suspicious","value":"uploadhaven.com"},
+  {"type":"origin_suspicious","value":"webhook.site","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"origin_suspicious","value":"workupload.com"},
+  {"type":"origin_suspicious","value":"zippyshare.","match":"label_prefix"},
+  {"type":"origin_weak","value":"1drv.ms","origin":"3.0"},
+  {"type":"origin_weak","value":"bit.ly"},
+  {"type":"origin_weak","value":"cdn.discordapp.com"},
+  {"type":"origin_weak","value":"dl.dropboxusercontent.com","origin":"3.0"},
+  {"type":"origin_weak","value":"docs.google.com","origin":"3.0"},
+  {"type":"origin_weak","value":"drive.google.com","origin":"3.0"},
+  {"type":"origin_weak","value":"dropbox.com/s/"},
+  {"type":"origin_weak","value":"dropbox.com/scl/","origin":"3.0"},
+  {"type":"origin_weak","value":"gist.githubusercontent.com"},
+  {"type":"origin_weak","value":"media.discordapp.net"},
+  {"type":"origin_weak","value":"mediafire.com"},
+  {"type":"origin_weak","value":"mega.nz"},
+  {"type":"origin_weak","value":"onedrive.live.com","origin":"3.0"},
+  {"type":"origin_weak","value":"pastebin.com"},
+  {"type":"origin_weak","value":"raw.githubusercontent.com"},
+  {"type":"origin_weak","value":"rebrand.ly"},
+  {"type":"origin_weak","value":"sharepoint.com","origin":"3.0"},
+  {"type":"origin_weak","value":"tinyurl.com"},
+  {"type":"origin_weak","value":"wetransfer.com","origin":"3.0"},
+  {"type":"origin_quarantine","value":"curseforge.cdn.com","status":"quarantine","d":"doğrulanamadı | CurseForge CDN gerçekte forgecdn.net altındadır (edge./media./mediafilez.)"},
+  {"type":"origin_quarantine","value":"modrinth.gg","status":"quarantine","d":"doğrulanamadı | Modrinth'in bilinen alanları modrinth.com ve cdn.modrinth.com"},
+  {"type":"origin_quarantine","value":"optifined.net","status":"quarantine","d":"doğrulanamadı | OptiFine'ın alanı optifine.net; typosquat olabilir"},
+  {"type":"origin_quarantine","value":"prism","status":"quarantine","d":"çok geniş | alt dizge olarak 'prism' içeren her makineyi güvenilir yapıyordu; prismlauncher.org zaten listede"},
+  {"type":"origin_quarantine","value":"sodiummc.org","status":"quarantine","d":"doğrulanamadı | Sodium dağıtımı modrinth.com ve github.com/CaffeineMC/ üzerinden doğrulanabilir"},
+  {"type":"obfuscator_marker","value":"allatori"},
+  {"type":"obfuscator_marker","value":"antileak"},
+  {"type":"obfuscator_marker","value":"binscure"},
+  {"type":"obfuscator_marker","value":"bozar"},
+  {"type":"obfuscator_marker","value":"bozer"},
+  {"type":"obfuscator_marker","value":"branchlock"},
+  {"type":"obfuscator_marker","value":"by/radioegor146/nativeobfuscator/","match":"path_segment"},
+  {"type":"obfuscator_marker","value":"caesium"},
+  {"type":"obfuscator_marker","value":"club/minnced/obf/","match":"path_segment"},
+  {"type":"obfuscator_marker","value":"colonialobfuscator"},
+  {"type":"obfuscator_marker","value":"dasho"},
+  {"type":"obfuscator_marker","value":"dev/jnic/","match":"path_segment"},
+  {"type":"obfuscator_marker","value":"dev/skidfuscator/","match":"path_segment"},
+  {"type":"obfuscator_marker","value":"dexguard"},
+  {"type":"obfuscator_marker","value":"jbytemod"},
+  {"type":"obfuscator_marker","value":"jnic"},
+  {"type":"obfuscator_marker","value":"jnicloader"},
+  {"type":"obfuscator_marker","value":"jobf"},
+  {"type":"obfuscator_marker","value":"klassmaster"},
+  {"type":"obfuscator_marker","value":"me/superblaubeere27/","match":"path_segment"},
+  {"type":"obfuscator_marker","value":"narx"},
+  {"type":"obfuscator_marker","value":"nativeobfuscator"},
+  {"type":"obfuscator_marker","value":"obfuskator"},
+  {"type":"obfuscator_marker","value":"paramorphism"},
+  {"type":"obfuscator_marker","value":"qprotect"},
+  {"type":"obfuscator_marker","value":"radon"},
+  {"type":"obfuscator_marker","value":"sb27"},
+  {"type":"obfuscator_marker","value":"scuti"},
+  {"type":"obfuscator_marker","value":"skidfuscator"},
+  {"type":"obfuscator_marker","value":"smok"},
+  {"type":"obfuscator_marker","value":"stringer"},
+  {"type":"obfuscator_marker","value":"superblaubeere27"},
+  {"type":"obfuscator_marker","value":"yguard"},
+  {"type":"obfuscator_marker","value":"zelix"},
+  {"type":"obfuscator_marker","value":"zkm"},
+  {"type":"api_jvm","value":"com/github/kwhat/jnativehook/globalscreen","sev":"MEDIUM","d":"JNativeHook global klavye/fare kancası","origin":"3.0"},
+  {"type":"api_jvm","value":"com/sun/jna/native","sev":"HIGH","d":"JNA native Windows DLL invocation (can call Win32 input/memory APIs)"},
+  {"type":"api_jvm","value":"com/sun/jna/platform/win32/kernel32","sev":"CRITICAL","d":"Direct Win32 Kernel32 memory/process call"},
+  {"type":"api_jvm","value":"com/sun/jna/platform/win32/user32","sev":"CRITICAL","d":"Direct Win32 User32 call (SendInput/GetAsyncKeyState macro/cheat)"},
+  {"type":"api_jvm","value":"com/sun/tools/attach/virtualmachine","sev":"CRITICAL","d":"Dynamic JVM Attach injector capability"},
+  {"type":"api_jvm","value":"defineanonymousclass","sev":"HIGH","d":"Hidden anonymous class loading"},
+  {"type":"api_jvm","value":"definehiddenclass","sev":"MEDIUM","d":"Java 15+ hidden class injection","sevWas":"HIGH"},
+  {"type":"api_jvm","value":"io/netty/channel/channelduplexhandler","sev":"HIGH","d":"Netty duplex packet interceptor (Blink/FakeLag/Packet manipulation)"},
+  {"type":"api_jvm","value":"io/netty/channel/channelpipeline.addbefore","sev":"HIGH","d":"Netty pipeline injection (packet interception/delay)"},
+  {"type":"api_jvm","value":"java/awt/robot","sev":"HIGH","d":"Java Robot input synthesis (AutoClicker/Macro)"},
+  {"type":"api_jvm","value":"java/io/file.deleteonexit","sev":"MEDIUM","d":"Self-delete / file cleanup hook (Self-Destruct indicator)"},
+  {"type":"api_jvm","value":"java/lang/classloader.defineclass","sev":"MEDIUM","d":"Dynamic raw bytecode class injection (ClassLoader.defineClass)","sevWas":"CRITICAL"},
+  {"type":"api_jvm","value":"java/lang/foreign/linker","sev":"MEDIUM","d":"FFM API ile JNI/JNA olmadan native çağrı","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"api_jvm","value":"java/lang/foreign/symbollookup","sev":"MEDIUM","d":"FFM API sembol arama","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"api_jvm","value":"java/lang/instrument/classfiletransformer","sev":"HIGH","d":"Agent sınıf dönüştürücüsü","origin":"3.0"},
+  {"type":"api_jvm","value":"java/lang/instrument/instrumentation","sev":"CRITICAL","d":"JVM Instrumentation / Class retransformation"},
+  {"type":"api_jvm","value":"java/lang/invoke/methodhandles$lookup.defineclass","sev":"HIGH","d":"Java 9+ Lookup.defineClass dynamic class injection","sevWas":"CRITICAL"},
+  {"type":"api_jvm","value":"java/lang/processbuilder","sev":"MEDIUM","d":"OS process spawning (ProcessBuilder)","sevWas":"CRITICAL"},
+  {"type":"api_jvm","value":"java/lang/reflect/accessibleobject.setaccessible","sev":"LOW","d":"Reflection access bypass (setAccessible)"},
+  {"type":"api_jvm","value":"java/lang/runtime.exec","sev":"MEDIUM","d":"OS command execution (Runtime.exec)","sevWas":"CRITICAL"},
+  {"type":"api_jvm","value":"java/lang/system.load","sev":"HIGH","d":"Absolute-path native .so/.dll loading"},
+  {"type":"api_jvm","value":"java/lang/system.loadlibrary","sev":"LOW","d":"Native JNI library loading","sevWas":"MEDIUM"},
+  {"type":"api_jvm","value":"java/net/urlclassloader","sev":"HIGH","d":"Dynamic remote/external JAR class loading (URLClassLoader)"},
+  {"type":"api_jvm","value":"java/nio/file/files.delete","sev":"MEDIUM","d":"File deletion call (verify Self-Destruct or temp cleanup)"},
+  {"type":"api_jvm","value":"java/util/base64$decoder","sev":"LOW","d":"Base64 decoding (obfuscated URL/webhook/class payload check)","sevWas":"MEDIUM"},
+  {"type":"api_jvm","value":"javax/crypto/cipher","sev":"LOW","d":"Cryptographic decryption (encrypted payload/string check)","sevWas":"MEDIUM"},
+  {"type":"api_jvm","value":"javax/script/scriptenginemanager","sev":"HIGH","d":"Dynamic script evaluation engine (Nashorn/JS payload execution)"},
+  {"type":"api_jvm","value":"jdk/internal/misc/unsafe","sev":"MEDIUM","d":"Internal Unsafe memory/class manipulation"},
+  {"type":"api_jvm","value":"org/jnativehook/globalscreen","sev":"MEDIUM","d":"JNativeHook global klavye/fare kancası (eski paket)","origin":"3.0"},
+  {"type":"api_jvm","value":"org/lwjgl/glfw/glfw.glfwgetkey","sev":"LOW","d":"Raw GLFW keyboard polling (keybind or hidden panic/ClickGUI toggle)"},
+  {"type":"api_jvm","value":"org/lwjgl/glfw/glfw.glfwgetmousebutton","sev":"MEDIUM","d":"Raw GLFW mouse button polling (AutoClicker/TriggerBot check)"},
+  {"type":"api_jvm","value":"redefineclasses","sev":"HIGH","d":"Runtime bytecode redefinition"},
+  {"type":"api_jvm","value":"retransformclasses","sev":"HIGH","d":"Runtime bytecode retransformation"},
+  {"type":"api_jvm","value":"sun/instrument/instrumentationimpl","sev":"HIGH","d":"Instrumentation dahili uygulaması","origin":"3.0"},
+  {"type":"api_jvm","value":"sun/misc/unsafe","sev":"LOW","d":"Unsafe memory/class manipulation","sevWas":"MEDIUM"},
+  {"type":"api_jvm","value":"sun/tools/attach/","sev":"CRITICAL","d":"Low-level JVM Attach API"},
+  {"type":"api_native","value":"agent_onattach","sev":"CRITICAL","d":"JVMTI dynamic attach entry point"},
+  {"type":"api_native","value":"agent_onload","sev":"CRITICAL","d":"JVMTI native agent entry point"},
+  {"type":"api_native","value":"checkremotedebuggerpresent","sev":"LOW","d":"Native remote debugger check","sevWas":"MEDIUM"},
+  {"type":"api_native","value":"createprocess","sev":"LOW","d":"Native Windows process spawning","sevWas":"HIGH"},
+  {"type":"api_native","value":"createremotethread","sev":"CRITICAL","d":"Remote thread injection into target process"},
+  {"type":"api_native","value":"cryptunprotectdata","sev":"CRITICAL","d":"Windows DPAPI credential decryption (Browser/Discord Stealer!)"},
+  {"type":"api_native","value":"detourattach","sev":"CRITICAL","d":"Microsoft Detours inline hook creation"},
+  {"type":"api_native","value":"eglswapbuffers","sev":"MEDIUM","d":"EGL swap hook symbol (Wayland/GL overlay injection)"},
+  {"type":"api_native","value":"getasynckeystate","sev":"MEDIUM","d":"Win32 global hotkey/mouse state polling (Ghost Client / AutoClicker)","sevWas":"HIGH"},
+  {"type":"api_native","value":"getkeystate","sev":"LOW","d":"Win32 key state polling","sevWas":"HIGH"},
+  {"type":"api_native","value":"glxswapbuffers","sev":"MEDIUM","d":"OpenGL swap hook symbol (ESP/Overlay injection)"},
+  {"type":"api_native","value":"imgui","sev":"MEDIUM","d":"Dear ImGui native overlay menu (Internal ClickGUI indicator)","sevWas":"HIGH","match":"literal_ci"},
+  {"type":"api_native","value":"internetopen","sev":"LOW","d":"WinINet HTTP client","sevWas":"HIGH"},
+  {"type":"api_native","value":"isdebuggerpresent","sev":"LOW","d":"Native anti-debugging / anti-SS protection","sevWas":"MEDIUM"},
+  {"type":"api_native","value":"jni_getcreatedjavavms","sev":"CRITICAL","d":"Attaches directly to running Minecraft JVM process"},
+  {"type":"api_native","value":"jni_onload","sev":"MEDIUM","d":"JNI native cheat/injector entry point","sevWas":"CRITICAL","corroborated":true},
+  {"type":"api_native","value":"jvmti","sev":"CRITICAL","d":"JVMTI native bytecode instrumentation/retransformation","match":"literal_ci"},
+  {"type":"api_native","value":"keybd_event","sev":"MEDIUM","d":"Win32 synthetic keystroke injection (Macro)","sevWas":"HIGH"},
+  {"type":"api_native","value":"mh_createhook","sev":"CRITICAL","d":"MinHook inline hook creation"},
+  {"type":"api_native","value":"minhook","sev":"CRITICAL","d":"MinHook native function hooking library (Internal C++ cheat)","match":"literal_ci"},
+  {"type":"api_native","value":"mouse_event","sev":"CRITICAL","d":"Win32 synthetic mouse click injection (AutoClicker)"},
+  {"type":"api_native","value":"ntcreatethreadex","sev":"CRITICAL","d":"Low-level NT remote thread injection"},
+  {"type":"api_native","value":"openprocess","sev":"LOW","d":"Opening external process handle","sevWas":"HIGH"},
+  {"type":"api_native","value":"process_vm_readv","sev":"MEDIUM","d":"Cross-process memory read syscall","sevWas":"HIGH"},
+  {"type":"api_native","value":"process_vm_writev","sev":"CRITICAL","d":"Cross-process memory write syscall"},
+  {"type":"api_native","value":"ptrace","sev":"LOW","d":"Process tracing / memory injection syscall","sevWas":"HIGH"},
+  {"type":"api_native","value":"readprocessmemory","sev":"CRITICAL","d":"Cross-process memory reading (External ESP / Aimbot)"},
+  {"type":"api_native","value":"sendinput","sev":"CRITICAL","d":"Win32 synthetic mouse/keyboard click injection (AutoClicker/Macro)"},
+  {"type":"api_native","value":"setcursorpos","sev":"MEDIUM","d":"Win32 cursor movement (AimAssist/External Aimbot)","sevWas":"HIGH"},
+  {"type":"api_native","value":"setwindowshookex","sev":"CRITICAL","d":"Win32 global input hook / keylogger"},
+  {"type":"api_native","value":"shellexecute","sev":"LOW","d":"Windows shell execution","sevWas":"CRITICAL"},
+  {"type":"api_native","value":"uinput","sev":"HIGH","d":"Linux kernel virtual input device reference","match":"literal_ci"},
+  {"type":"api_native","value":"urldownloadtofile","sev":"CRITICAL","d":"Silent Windows binary downloader (Dropper/Loader)"},
+  {"type":"api_native","value":"virtualalloc","sev":"LOW","d":"Raw executable memory allocation (shellcode/manual DLL map)","sevWas":"HIGH"},
+  {"type":"api_native","value":"virtualallocex","sev":"CRITICAL","d":"Remote process memory allocation (DLL/Cheat injector)"},
+  {"type":"api_native","value":"virtualprotect","sev":"LOW","d":"Memory page permission change (RWX hook/self-modifying code)","sevWas":"HIGH"},
+  {"type":"api_native","value":"wglswapbuffers","sev":"HIGH","d":"Windows OpenGL swap hook (Internal ESP / ClickGUI overlay)"},
+  {"type":"api_native","value":"winhttpopen","sev":"LOW","d":"Native Windows HTTP C2/loader client","sevWas":"HIGH"},
+  {"type":"api_native","value":"writeprocessmemory","sev":"CRITICAL","d":"Cross-process memory patching (External Cheat / Injector)"},
+  {"type":"api_native","value":"xtestfakebuttonevent","sev":"CRITICAL","d":"X11 synthetic mouse/key click injection"},
+  {"type":"api_native","value":"xtestfakekeyevent","sev":"HIGH","d":"X11 synthetic key injection"},
+  {"type":"malware_marker","value":"${jndi:","sev":"HIGH","d":"Log4Shell / JNDI enjeksiyon dizesi"},
+  {"type":"malware_marker","value":"-executionpolicy bypass","sev":"HIGH","d":"PowerShell yürütme politikası atlatma","tags":["exec"],"origin":"3.0"},
+  {"type":"malware_marker","value":"-windowstyle hidden","sev":"HIGH","d":"Gizli pencerede çalıştırma","tags":["exec"],"origin":"3.0"},
+  {"type":"malware_marker","value":"2no.co","sev":"CRITICAL","d":"IP logger kısaltma servisi","tags":["exfil"]},
+  {"type":"malware_marker","value":"\\atomic\\local storage\\leveldb","sev":"HIGH","d":"Atomic Wallet veri dizini hedefleme","tags":["target"],"origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"malware_marker","value":"\\chromium\\user data","sev":"HIGH","d":"Chromium profil hedefleme","tags":["target"],"origin":"3.0"},
+  {"type":"malware_marker","value":"\\mozilla\\firefox\\profiles","sev":"HIGH","d":"Firefox profil dizini hedefleme","tags":["target"],"origin":"3.0"},
+  {"type":"malware_marker","value":"\\start menu\\programs\\startup","sev":"HIGH","d":"Başlangıç klasörü kalıcılığı","tags":["persist"],"origin":"3.0"},
+  {"type":"malware_marker","value":"\\vivaldi\\user data","sev":"HIGH","d":"Vivaldi profil hedefleme","tags":["target"],"origin":"3.0"},
+  {"type":"malware_marker","value":"add-mppreference -exclusionpath","sev":"CRITICAL","d":"Windows Defender dışlama ekleme (Zararlı yazılım)","tags":["exec"]},
+  {"type":"malware_marker","value":"api.ipify.org","sev":"MEDIUM","d":"Harici genel IP adresi sorgulama","tags":["recon"]},
+  {"type":"malware_marker","value":"api.telegram.org/bot","sev":"CRITICAL","d":"Telegram Bot C2 / veri sızdırma uç noktası","tags":["exfil"]},
+  {"type":"malware_marker","value":"api64.ipify.org","sev":"MEDIUM","d":"Harici IP sorgulama","tags":["recon"],"origin":"3.0"},
+  {"type":"malware_marker","value":"attrib +h +s","sev":"MEDIUM","d":"Dosya gizleme","tags":["persist"],"origin":"3.0"},
+  {"type":"malware_marker","value":"bitsadmin","sev":"CRITICAL","d":"BITSAdmin ile arka planda dosya indirme","tags":["exec"]},
+  {"type":"malware_marker","value":"blasze.com","sev":"CRITICAL","d":"Blasze IP logger servisi","tags":["exfil"]},
+  {"type":"malware_marker","value":"bmwforum.co","sev":"CRITICAL","d":"Grabify türevi IP logger servisi","tags":["exfil"]},
+  {"type":"malware_marker","value":"bravesoftware","sev":"CRITICAL","d":"Brave tarayıcı profili hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"canary.discord.com/api/webhooks","sev":"CRITICAL","d":"Discord Canary webhook veri sızdırma","tags":["exfil"],"origin":"3.0"},
+  {"type":"malware_marker","value":"certutil -decode","sev":"HIGH","d":"Certutil ile yük çözme (LOLBin)","tags":["exec"],"origin":"3.0"},
+  {"type":"malware_marker","value":"certutil -urlcache","sev":"CRITICAL","d":"Certutil ile dosya indirme (LOLBin dropper)","tags":["exec"]},
+  {"type":"malware_marker","value":"checkip.amazonaws.com","sev":"MEDIUM","d":"Harici genel IP adresi sorgulama","tags":["recon"]},
+  {"type":"malware_marker","value":"chrome\\user data","sev":"CRITICAL","d":"Google Chrome kullanıcı profili/çerez hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"cmd.exe /c","sev":"MEDIUM","d":"Windows komut satırı çalıştırma","sevWas":"HIGH"},
+  {"type":"malware_marker","value":"cookies.sqlite","sev":"CRITICAL","d":"Firefox çerez veritabanı hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"currentversion\\run","sev":"HIGH","d":"Windows başlangıç kayıt defteri kalıcılığı","sevWas":"CRITICAL","tags":["persist"]},
+  {"type":"malware_marker","value":"discord.com/api/webhooks","sev":"CRITICAL","d":"Discord Webhook veri sızdırma uç noktası","tags":["exfil"]},
+  {"type":"malware_marker","value":"discordapp.com/api/webhooks","sev":"CRITICAL","d":"Discord Webhook veri sızdırma uç noktası","tags":["exfil"]},
+  {"type":"malware_marker","value":"discordcanary","sev":"CRITICAL","d":"Discord Canary token hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"discordptb","sev":"CRITICAL","d":"Discord PTB token hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"downloadstring","sev":"HIGH","d":"PowerShell/.NET uzaktan betik indirme","tags":["exec","download"],"origin":"3.0"},
+  {"type":"malware_marker","value":"edge\\user data","sev":"CRITICAL","d":"Microsoft Edge kullanıcı profili hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"electrum/wallets","sev":"CRITICAL","d":"Electrum cüzdan dizini hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"electrum\\wallets","sev":"CRITICAL","d":"Electrum cüzdan dizini hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"exodus\\exodus.wallet","sev":"CRITICAL","d":"Exodus cüzdan dizini hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"feather\\accounts.json","sev":"CRITICAL","d":"Feather Client hesap token dosyası","tags":["target"]},
+  {"type":"malware_marker","value":"frombase64string","sev":"MEDIUM","d":"Base64 yük çözme (PowerShell/.NET)","tags":["exec"],"origin":"3.0"},
+  {"type":"malware_marker","value":"geolocation-db.com","sev":"MEDIUM","d":"Harici IP/konum sorgulama","tags":["recon"],"origin":"3.0"},
+  {"type":"malware_marker","value":"getaccesstoken","sev":"CRITICAL","d":"Minecraft aktif oturum token'ı okuma (Session Stealer)","tags":["target"],"corroborated":true},
+  {"type":"malware_marker","value":"grabify.link","sev":"CRITICAL","d":"Grabify IP logger servisi","tags":["exfil"]},
+  {"type":"malware_marker","value":"hooks.slack.com/services/","sev":"CRITICAL","d":"Slack webhook veri sızdırma","tags":["exfil"],"origin":"3.0"},
+  {"type":"malware_marker","value":"icanhazip.com","sev":"MEDIUM","d":"Harici IP sorgulama","tags":["recon"],"origin":"3.0"},
+  {"type":"malware_marker","value":"ifconfig.me","sev":"MEDIUM","d":"Harici IP sorgulama","tags":["recon"],"origin":"3.0"},
+  {"type":"malware_marker","value":"invoke-webrequest","sev":"MEDIUM","d":"PowerShell indirme","tags":["exec","download"],"origin":"3.0"},
+  {"type":"malware_marker","value":"ip-api.com","sev":"MEDIUM","d":"Harici IP/konum sorgulama","tags":["recon"],"origin":"3.0"},
+  {"type":"malware_marker","value":"ipapi.co","sev":"MEDIUM","d":"Harici IP/konum sorgulama","tags":["recon"],"origin":"3.0"},
+  {"type":"malware_marker","value":"ipecho.net","sev":"MEDIUM","d":"Harici IP sorgulama","tags":["recon"],"origin":"3.0"},
+  {"type":"malware_marker","value":"ipgrabber.ru","sev":"CRITICAL","d":"IP logger servisi","tags":["exfil"]},
+  {"type":"malware_marker","value":"ipinfo.io","sev":"MEDIUM","d":"IP / konum bilgisi toplama","tags":["recon"]},
+  {"type":"malware_marker","value":"iplogger.com","sev":"CRITICAL","d":"IP logger servisi (oyuncu IP adresi yakalama)","tags":["exfil"]},
+  {"type":"malware_marker","value":"iplogger.org","sev":"CRITICAL","d":"IP logger servisi (oyuncu IP adresi yakalama)","tags":["exfil"]},
+  {"type":"malware_marker","value":"iplogger.ru","sev":"CRITICAL","d":"IP logger servisi (oyuncu IP adresi yakalama)","tags":["exfil"]},
+  {"type":"malware_marker","value":"ipwho.is","sev":"MEDIUM","d":"Harici IP/konum sorgulama","tags":["recon"],"origin":"3.0"},
+  {"type":"malware_marker","value":"key4.db","sev":"CRITICAL","d":"Firefox şifre anahtar veritabanı hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"launcher_accounts.json","sev":"CRITICAL","d":"Minecraft Launcher hesap/token dosyası hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"leancoding.co","sev":"CRITICAL","d":"Grabify türevi IP logger servisi","tags":["exfil"]},
+  {"type":"malware_marker","value":"libwebgl64.jar","sev":"CRITICAL","d":"Fractureiser aşaması: bilinen dosya adı","tags":["family"],"origin":"3.0"},
+  {"type":"malware_marker","value":"local storage/leveldb","sev":"CRITICAL","d":"Discord token veritabanı yolu (Token Stealer)","tags":["target"]},
+  {"type":"malware_marker","value":"local storage\\leveldb","sev":"CRITICAL","d":"Discord token veritabanı yolu (Token Stealer)","tags":["target"]},
+  {"type":"malware_marker","value":"login data","sev":"HIGH","d":"Chromium/Chrome/Edge kayıtlı şifre veritabanı","sevWas":"CRITICAL","tags":["target"]},
+  {"type":"malware_marker","value":"logins.json","sev":"CRITICAL","d":"Firefox kayıtlı şifre dosyası hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"loginusers.vdf","sev":"HIGH","d":"Steam oturum dosyası hedefleme","tags":["target"],"origin":"3.0"},
+  {"type":"malware_marker","value":"lunarclient\\settings\\game\\accounts.json","sev":"CRITICAL","d":"Lunar Client hesap token dosyası","tags":["target"]},
+  {"type":"malware_marker","value":"microsoft_accounts.json","sev":"CRITICAL","d":"Essential/Minecraft Microsoft hesap token dosyası","tags":["target"]},
+  {"type":"malware_marker","value":"mshta.exe","sev":"HIGH","d":"HTA ile kod çalıştırma (LOLBin)","tags":["exec"],"origin":"3.0"},
+  {"type":"malware_marker","value":"multimc\\accounts.json","sev":"CRITICAL","d":"MultiMC hesap/token dosyası","tags":["target"],"origin":"3.0"},
+  {"type":"malware_marker","value":"myexternalip.com","sev":"MEDIUM","d":"Harici IP sorgulama","tags":["recon"],"origin":"3.0"},
+  {"type":"malware_marker","value":"nkbihfbeogaeaoehlefnkodbefgpgknn","sev":"CRITICAL","d":"MetaMask tarayıcı eklentisi verisi hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"opera gx stable","sev":"CRITICAL","d":"Opera GX tarayıcı profili hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"opera software\\opera stable","sev":"HIGH","d":"Opera profil hedefleme","tags":["target"],"origin":"3.0"},
+  {"type":"malware_marker","value":"powershell -enc","sev":"CRITICAL","d":"Şifreli PowerShell komutu çalıştırma","tags":["exec"]},
+  {"type":"malware_marker","value":"powershell -w hidden","sev":"CRITICAL","d":"Gizli pencerede PowerShell çalıştırma","tags":["exec"]},
+  {"type":"malware_marker","value":"prismlauncher\\accounts.json","sev":"CRITICAL","d":"Prism Launcher hesap/token dosyası","tags":["target"],"origin":"3.0"},
+  {"type":"malware_marker","value":"ptb.discord.com/api/webhooks","sev":"CRITICAL","d":"Discord PTB webhook veri sızdırma","tags":["exfil"],"origin":"3.0"},
+  {"type":"malware_marker","value":"regsvr32 /s /n /u /i:","sev":"HIGH","d":"Squiblydoo uzaktan betik çalıştırma","tags":["exec"],"origin":"3.0"},
+  {"type":"malware_marker","value":"schtasks /create","sev":"CRITICAL","d":"Zamanlanmış görevle kalıcılık (Persistence)","tags":["exec","persist"]},
+  {"type":"malware_marker","value":"session.getsessionid","sev":"CRITICAL","d":"Minecraft Session ID okuma","tags":["target"],"corroborated":true},
+  {"type":"malware_marker","value":"stopify.co","sev":"CRITICAL","d":"Grabify türevi IP logger servisi","tags":["exfil"]},
+  {"type":"malware_marker","value":"telegram desktop\\tdata","sev":"CRITICAL","d":"Telegram oturum verisi hedefleme","tags":["target"],"origin":"3.0"},
+  {"type":"malware_marker","value":"tlauncher_profiles.json","sev":"HIGH","d":"TLauncher profil/oturum dosyası","tags":["target"]},
+  {"type":"malware_marker","value":"wallet.dat","sev":"CRITICAL","d":"Kripto cüzdan dosyası hedefleme","tags":["target"]},
+  {"type":"malware_marker","value":"webhook.site","sev":"HIGH","d":"Webhook yakalama servisi (sızdırma için kötüye kullanılır)","tags":["exfil"],"origin":"3.0"},
+  {"type":"malware_marker","value":"wmic process call create","sev":"HIGH","d":"WMI ile süreç başlatma","tags":["exec"],"origin":"3.0"},
+  {"type":"malware_marker","value":"yandexbrowser","sev":"HIGH","d":"Yandex Browser profil hedefleme","tags":["target"],"origin":"3.0"},
+  {"type":"malware_marker","value":"yip.su","sev":"CRITICAL","d":"IP logger kısaltma servisi","tags":["exfil"]},
+  {"type":"anti_forensic_cmd","value":"cipher /w","sev":"MEDIUM","d":"Boş alanı silerek silinmiş dosya izlerini yok eder","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"clear-eventlog","sev":"HIGH","d":"PowerShell olay günlüğü temizleme","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"fsutil usn deletejournal","sev":"HIGH","d":"USN günlüğü silme","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"net stop dps","sev":"MEDIUM","d":"Diagnostic Policy Service durdurma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"net stop eventlog","sev":"HIGH","d":"Olay günlüğü servisini durdurma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"net stop pcasvc","sev":"MEDIUM","d":"Program Compatibility Assistant servisini durdurma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"net stop sysmain","sev":"MEDIUM","d":"SysMain (Prefetch) servisini durdurma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"sc config sysmain start= disabled","sev":"MEDIUM","d":"SysMain (Prefetch) servisini devre dışı bırakma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"sc stop dps","sev":"MEDIUM","d":"Diagnostic Policy Service durdurma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"sc stop eventlog","sev":"HIGH","d":"Olay günlüğü servisini durdurma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"sc stop pcasvc","sev":"MEDIUM","d":"Program Compatibility Assistant servisini durdurma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"sc stop sysmain","sev":"MEDIUM","d":"SysMain (Prefetch) servisini durdurma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"set-mppreference -disablerealtimemonitoring","sev":"HIGH","d":"Defender gerçek zamanlı korumayı kapatma","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"vssadmin delete shadows","sev":"HIGH","d":"Gölge kopya silme","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"wevtutil cl","sev":"HIGH","d":"Windows olay günlüğü temizleme","origin":"3.0"},
+  {"type":"anti_forensic_cmd","value":"wevtutil.exe cl","sev":"HIGH","d":"Windows olay günlüğü temizleme","origin":"3.0"},
+  {"type":"jvm_arg","value":"-agentlib:","sev":"HIGH","d":"Agent kütüphanesi yükleme","origin":"3.0"},
+  {"type":"jvm_arg","value":"-agentlib:jdwp","sev":"MEDIUM","d":"Hata ayıklama ajanı (geliştirici kullanımı yaygın)","origin":"3.0"},
+  {"type":"jvm_arg","value":"-agentpath:","sev":"HIGH","d":"Native JVMTI agent yükleme","origin":"3.0"},
+  {"type":"jvm_arg","value":"-dcom.sun.management.jmxremote","sev":"LOW","d":"Uzak JMX erişimi","origin":"3.0"},
+  {"type":"jvm_arg","value":"-dfabric.addmods=","sev":"HIGH","d":"Fabric Loader: mods klasörü dışından mod yükler","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"jvm_arg","value":"-dfml.coremods.load=","sev":"HIGH","d":"Eski Forge: coremod sınıfı yükleme","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"jvm_arg","value":"-djava.system.class.loader=","sev":"HIGH","d":"Sistem sınıf yükleyicisi değiştirme","origin":"3.0"},
+  {"type":"jvm_arg","value":"-djdk.attach.allowattachself=true","sev":"HIGH","d":"JVM'in kendine attach etmesine izin (enjeksiyon hazırlığı)","origin":"3.0"},
+  {"type":"jvm_arg","value":"-javaagent:","sev":"HIGH","d":"Java agent: bayt kodu enjeksiyonu / ghost client yüklemesi. Meşru örnek: authlib-injector (hash ile allowlist)","origin":"3.0"},
+  {"type":"jvm_arg","value":"-noverify","sev":"MEDIUM","d":"Bayt kodu doğrulamasını kapatır","origin":"3.0"},
+  {"type":"jvm_arg","value":"-xbootclasspath/a:","sev":"HIGH","d":"Boot class path'e sınıf ekleme","origin":"3.0"},
+  {"type":"jvm_arg","value":"-xbootclasspath/p:","sev":"HIGH","d":"Boot class path başına sınıf ekleme","origin":"3.0"},
+  {"type":"jvm_arg","value":"-xbootclasspath:","sev":"HIGH","d":"Boot class path değiştirme","origin":"3.0"},
+  {"type":"jvm_arg","value":"-xverify:none","sev":"MEDIUM","d":"Bayt kodu doğrulamasını kapatır","origin":"3.0"},
+  {"type":"jvm_arg","value":"-xx:+disableattachmechanism","sev":"MEDIUM","d":"Attach mekanizmasını kapatır (SS aracının attach okumasını engelleyebilir)","origin":"3.0"},
+  {"type":"jvm_arg","value":"-xx:+enabledynamicagentloading","sev":"HIGH","d":"JDK 21+ dinamik agent uyarısını bastırır; MC başlatıcılarında beklenmez","origin":"3.0"},
+  {"type":"jvm_arg","value":"-xx:+unlockdiagnosticvmoptions","sev":"LOW","d":"Tanılama VM seçenekleri","origin":"3.0"},
+  {"type":"jvm_arg","value":"-xx:-bytecodeverificationlocal","sev":"MEDIUM","d":"Yerel sınıf doğrulamasını kapatır","origin":"3.0"},
+  {"type":"jvm_arg","value":"-xx:-bytecodeverificationremote","sev":"MEDIUM","d":"Uzak sınıf doğrulamasını kapatır","origin":"3.0"},
+  {"type":"manifest_attr","value":"agent-class","sev":"HIGH","d":"Dinamik attach agent giriş noktası","origin":"3.0"},
+  {"type":"manifest_attr","value":"boot-class-path","sev":"MEDIUM","d":"Agent boot class path","origin":"3.0"},
+  {"type":"manifest_attr","value":"can-redefine-classes","sev":"MEDIUM","d":"Agent sınıf yeniden tanımlama yetkisi","origin":"3.0"},
+  {"type":"manifest_attr","value":"can-retransform-classes","sev":"MEDIUM","d":"Agent sınıf yeniden dönüştürme yetkisi","origin":"3.0"},
+  {"type":"manifest_attr","value":"can-set-native-method-prefix","sev":"LOW","d":"Agent native method öneki","origin":"3.0"},
+  {"type":"manifest_attr","value":"launcher-agent-class","sev":"HIGH","d":"Launcher agent giriş noktası","origin":"3.0"},
+  {"type":"manifest_attr","value":"premain-class","sev":"HIGH","d":"Java agent giriş noktası (-javaagent)","origin":"3.0"},
+  {"type":"macro_process","value":"ahk"},
+  {"type":"macro_process","value":"autoclick"},
+  {"type":"macro_process","value":"autoclicker"},
+  {"type":"macro_process","value":"autohotkey"},
+  {"type":"macro_process","value":"autohotkey32"},
+  {"type":"macro_process","value":"autohotkey64"},
+  {"type":"macro_process","value":"autohotkeya32"},
+  {"type":"macro_process","value":"autohotkeyu32"},
+  {"type":"macro_process","value":"autohotkeyu64"},
+  {"type":"macro_process","value":"autoit3","origin":"3.0"},
+  {"type":"macro_process","value":"autoit3x64","origin":"3.0"},
+  {"type":"macro_process","value":"autokey"},
+  {"type":"macro_process","value":"autokey-gtk"},
+  {"type":"macro_process","value":"autokey-qt"},
+  {"type":"macro_process","value":"bloody7"},
+  {"type":"macro_process","value":"citron-clicker"},
+  {"type":"macro_process","value":"citronclicker"},
+  {"type":"macro_process","value":"clicker"},
+  {"type":"macro_process","value":"clickermann"},
+  {"type":"macro_process","value":"dotool"},
+  {"type":"macro_process","value":"dotoold"},
+  {"type":"macro_process","value":"evtest"},
+  {"type":"macro_process","value":"g-hub-macro"},
+  {"type":"macro_process","value":"glorious-core"},
+  {"type":"macro_process","value":"gsautoclicker"},
+  {"type":"macro_process","value":"input-remapper-control"},
+  {"type":"macro_process","value":"input-remapper-gtk"},
+  {"type":"macro_process","value":"input-remapper-service"},
+  {"type":"macro_process","value":"macrocreator"},
+  {"type":"macro_process","value":"macrorecorder"},
+  {"type":"macro_process","value":"mousejiggler","origin":"3.0"},
+  {"type":"macro_process","value":"mouserecorder"},
+  {"type":"macro_process","value":"opautoclicker"},
+  {"type":"macro_process","value":"razer-synapse-macro"},
+  {"type":"macro_process","value":"speedautoclicker"},
+  {"type":"macro_process","value":"steelseries-gg"},
+  {"type":"macro_process","value":"tinytask"},
+  {"type":"macro_process","value":"uopilot","origin":"3.0"},
+  {"type":"macro_process","value":"wtype"},
+  {"type":"macro_process","value":"xclicker"},
+  {"type":"macro_process","value":"xdotool"},
+  {"type":"macro_process","value":"xmousebuttoncontrol"},
+  {"type":"macro_process","value":"ydotool"},
+  {"type":"macro_process","value":"ydotoold"},
+  {"type":"hardware_app","value":"bloody7"},
+  {"type":"hardware_app","value":"ckb-next"},
+  {"type":"hardware_app","value":"glorious-core"},
+  {"type":"hardware_app","value":"icue"},
+  {"type":"hardware_app","value":"lcore"},
+  {"type":"hardware_app","value":"lghub"},
+  {"type":"hardware_app","value":"openrazer-daemon"},
+  {"type":"hardware_app","value":"piper"},
+  {"type":"hardware_app","value":"polychromatic"},
+  {"type":"hardware_app","value":"polychromatic-controller"},
+  {"type":"hardware_app","value":"ratbagctl"},
+  {"type":"hardware_app","value":"ratbagd"},
+  {"type":"hardware_app","value":"razer-synapse"},
+  {"type":"hardware_app","value":"rivalcfg"},
+  {"type":"hardware_app","value":"solaar"},
+  {"type":"hardware_app","value":"steelseries-gg"},
+  {"type":"hardware_app","value":"wooting"},
+  {"type":"injector_tool","value":"blackbone","origin":"3.0"},
+  {"type":"injector_tool","value":"dllinjector","origin":"3.0"},
+  {"type":"injector_tool","value":"extremeinjector","origin":"3.0"},
+  {"type":"injector_tool","value":"ghinjector","origin":"3.0"},
+  {"type":"injector_tool","value":"kdmapper","origin":"3.0"},
+  {"type":"injector_tool","value":"xenos","origin":"3.0"},
+  {"type":"injector_tool","value":"xenos64","origin":"3.0"},
+  {"type":"memory_tool","value":"artmoney","origin":"3.0"},
+  {"type":"memory_tool","value":"squalr","origin":"3.0"},
+  {"type":"re_tool","value":"bytecodeviewer","origin":"3.0"},
+  {"type":"re_tool","value":"dnspy","origin":"3.0"},
+  {"type":"re_tool","value":"ghidra","origin":"3.0"},
+  {"type":"re_tool","value":"ida64","origin":"3.0"},
+  {"type":"re_tool","value":"jadx","origin":"3.0"},
+  {"type":"re_tool","value":"jdgui","origin":"3.0"},
+  {"type":"re_tool","value":"ollydbg","origin":"3.0"},
+  {"type":"re_tool","value":"processhacker","origin":"3.0"},
+  {"type":"re_tool","value":"recaf","origin":"3.0"},
+  {"type":"re_tool","value":"systeminformer","origin":"3.0"},
+  {"type":"re_tool","value":"x32dbg","origin":"3.0"},
+  {"type":"re_tool","value":"x64dbg","origin":"3.0"},
+  {"type":"remote_access_tool","value":"anydesk","origin":"3.0"},
+  {"type":"remote_access_tool","value":"meshagent","origin":"3.0"},
+  {"type":"remote_access_tool","value":"parsec","origin":"3.0"},
+  {"type":"remote_access_tool","value":"radmin","origin":"3.0"},
+  {"type":"remote_access_tool","value":"rustdesk","origin":"3.0"},
+  {"type":"remote_access_tool","value":"screenconnect","origin":"3.0"},
+  {"type":"remote_access_tool","value":"splashtop","origin":"3.0"},
+  {"type":"remote_access_tool","value":"supremo","origin":"3.0"},
+  {"type":"remote_access_tool","value":"teamviewer","origin":"3.0"},
+  {"type":"remote_access_tool","value":"tightvnc","origin":"3.0"},
+  {"type":"remote_access_tool","value":"ultraviewer","origin":"3.0"},
+  {"type":"remote_access_tool","value":"ultravnc","origin":"3.0"},
+  {"type":"anti_forensic_tool","value":"bleachbit","origin":"3.0"},
+  {"type":"anti_forensic_tool","value":"ccleaner","origin":"3.0"},
+  {"type":"anti_forensic_tool","value":"eraser","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"anti_forensic_tool","value":"privazer","origin":"3.0"},
+  {"type":"anti_forensic_tool","value":"sdelete","origin":"3.0"},
+  {"type":"anti_forensic_tool","value":"sdelete64","origin":"3.0"},
+  {"type":"anti_forensic_tool","value":"timestomp","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"vulnerable_driver","value":"capcom.sys","origin":"3.0"},
+  {"type":"vulnerable_driver","value":"dbutil_2_3.sys","origin":"3.0"},
+  {"type":"vulnerable_driver","value":"gdrv.sys","origin":"3.0"},
+  {"type":"vulnerable_driver","value":"iqvw64e.sys","origin":"3.0"},
+  {"type":"vulnerable_driver","value":"physmem.sys","origin":"3.0"},
+  {"type":"vulnerable_driver","value":"rtcore64.sys","origin":"3.0"},
+  {"type":"vulnerable_driver","value":"winring0x64.sys","origin":"3.0"},
+  {"type":"pe_section","value":".adata","origin":"3.0"},
+  {"type":"pe_section","value":".aspack","origin":"3.0"},
+  {"type":"pe_section","value":".enigma1","origin":"3.0"},
+  {"type":"pe_section","value":".enigma2","origin":"3.0"},
+  {"type":"pe_section","value":".mpress1","origin":"3.0"},
+  {"type":"pe_section","value":".mpress2","origin":"3.0"},
+  {"type":"pe_section","value":".nsp0","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"pe_section","value":".nsp1","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"pe_section","value":".nsp2","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"pe_section","value":".petite","origin":"3.0"},
+  {"type":"pe_section","value":".themida","origin":"3.0"},
+  {"type":"pe_section","value":".vmp0","origin":"3.0"},
+  {"type":"pe_section","value":".vmp1","origin":"3.0"},
+  {"type":"pe_section","value":".vmp2","origin":"3.0"},
+  {"type":"pe_section","value":"upx0","origin":"3.0"},
+  {"type":"pe_section","value":"upx1","origin":"3.0"},
+  {"type":"pe_section","value":"upx2","origin":"3.0"},
+  {"type":"dotnet_obfuscator","value":".net reactor","origin":"3.0"},
+  {"type":"dotnet_obfuscator","value":"agile.net","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"dotnet_obfuscator","value":"babel obfuscator","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"dotnet_obfuscator","value":"confusedbyattribute","origin":"3.0"},
+  {"type":"dotnet_obfuscator","value":"confuserex","origin":"3.0"},
+  {"type":"dotnet_obfuscator","value":"dotfuscator","origin":"3.0"},
+  {"type":"dotnet_obfuscator","value":"eazfuscator","origin":"3.0"},
+  {"type":"dotnet_obfuscator","value":"koivm","origin":"3.0"},
+  {"type":"dotnet_obfuscator","value":"smartassembly","origin":"3.0"},
+  {"type":"usb_vid","value":"16c0","d":"PJRC Teensy / paylaşımlı V-USB VID","origin":"3.0"},
+  {"type":"usb_vid","value":"1b4f","d":"SparkFun (Pro Micro / Leonardo klonları)","origin":"3.0"},
+  {"type":"usb_vid","value":"2341","d":"Arduino (mikrodenetleyici HID: donanım makrosu/autoclicker olabilir)","origin":"3.0"},
+  {"type":"usb_vid","value":"239a","d":"Adafruit","origin":"3.0"},
+  {"type":"usb_vid","value":"2886","d":"Seeed Studio","origin":"3.0"},
+  {"type":"usb_vid","value":"2e8a","d":"Raspberry Pi (Pico HID)","origin":"3.0"},
+  {"type":"resourcepack_shader","value":"assets/minecraft/shaders/core/rendertype_","d":"Blok/varlık çekirdek shader'ı değiştirilmiş: xray/wallhack olabilir (meşru shader paketleri de var)","origin":"3.0","status":"candidate","conf":"medium"},
+  {"type":"javaw_expected_module","value":"awt.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"glfw.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"java.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"jawt.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"jemalloc.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"jli.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"jvm.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"lwjgl.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"lwjgl_glfw.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"lwjgl_openal.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"lwjgl_opengl.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"lwjgl_stb.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"lwjgl_tinyfd.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"management.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"management_ext.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"net.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"nio.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"openal.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"opengl32.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"verify.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"vulkan-1.dll","origin":"3.0"},
+  {"type":"javaw_expected_module","value":"zip.dll","origin":"3.0"},
+  {"type":"javaw_benign_injected_module","value":"atio6axx.dll","origin":"3.0"},
+  {"type":"javaw_benign_injected_module","value":"discordhook64.dll","origin":"3.0"},
+  {"type":"javaw_benign_injected_module","value":"gameoverlayrenderer64.dll","origin":"3.0"},
+  {"type":"javaw_benign_injected_module","value":"graphics-hook64.dll","origin":"3.0"},
+  {"type":"javaw_benign_injected_module","value":"igxelpicd64.dll","origin":"3.0"},
+  {"type":"javaw_benign_injected_module","value":"nvoglv64.dll","origin":"3.0"},
+  {"type":"javaw_benign_injected_module","value":"nvspcap64.dll","origin":"3.0"},
+  {"type":"javaw_benign_injected_module","value":"rtsshooks64.dll","origin":"3.0"},
+  {"type":"javaw_agent_module","value":"dt_socket.dll","sev":"MEDIUM","d":"JDWP soket taşıyıcısı yüklü","origin":"3.0"},
+  {"type":"javaw_agent_module","value":"instrument.dll","sev":"HIGH","d":"java.lang.instrument yüklü: bir Java agent çalışıyor","origin":"3.0"},
+  {"type":"javaw_agent_module","value":"jdwp.dll","sev":"MEDIUM","d":"Hata ayıklama ajanı yüklü","origin":"3.0"}
+ ]
+}
