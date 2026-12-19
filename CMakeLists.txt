@@ -108,6 +108,7 @@ set(CORE_SOURCES
     src/minecraft/session.cpp
     src/minecraft/monitor.cpp
     src/minecraft/class_watch.cpp
+    src/minecraft/reporter.cpp
     src/sdk/noescape_sdk.cpp
     src/sdk/auto_init.cpp
 )
@@ -187,6 +188,7 @@ if(NOESCAPE_BUILD_TESTS)
         tests/test_minecraft_jar.cpp
         tests/test_minecraft_monitor.cpp
         tests/test_minecraft_classwatch.cpp
+        tests/test_minecraft_reporter.cpp
     )
 
     add_executable(noescape_tests ${TEST_SOURCES})

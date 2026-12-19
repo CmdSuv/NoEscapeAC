@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <system_error>
 
+#include "noescape/minecraft/json.hpp"
+
 namespace noescape::minecraft {
 
 namespace fs = std::filesystem;
@@ -123,6 +125,32 @@ std::string ObservationToJson(const Observation& o) {
                     "\",\"pid\":" + std::to_string(o.pid) + ",\"key\":\"" + esc(o.key) + "\",\"evidence\":[";
     for (size_t i = 0; i < o.evidence.size(); ++i) j += (i ? ",\"" : "\"") + esc(o.evidence[i]) + "\"";
     return j + "]}";
+}
+
+bool ObservationFromJson(const std::string& line, Observation& o) {
+    Json j;
+    std::string err;
+    if (!Json::Parse(line, j, &err) || !j.isObject()) return false;
+    std::string type = j["type"].toJsString();
+    bool known = false;
+    for (uint32_t i = 0; i <= static_cast<uint32_t>(core::DetectionType::MINECRAFT_COVERAGE_GAP); ++i) {
+        auto t = static_cast<core::DetectionType>(i);
+        if (type == core::DetectionEvent::TypeToString(t)) { o.type = t; known = true; break; }
+    }
+    if (!known || type.rfind("MINECRAFT_", 0) != 0) return false;  // an agent log may only carry Minecraft findings
+    double sev = j["severity"].isNumber() ? j["severity"].asNumber() : 0;
+    o.severity = static_cast<core::Severity>(std::min(5u, static_cast<unsigned>(std::max(0.0, sev))));
+    o.verdict = j["verdict"].toJsString();
+    o.score = j["score"].isNumber() ? static_cast<int64_t>(j["score"].asNumber()) : 0;
+    o.subject = j["subject"].toJsString();
+    o.summary = j["summary"].toJsString();
+    o.sha256 = j["sha256"].toJsString();
+    o.key = j["key"].toJsString();
+    o.pid = j["pid"].isNumber() ? static_cast<uint32_t>(j["pid"].asNumber()) : 0;
+    o.evidence.clear();
+    if (j["evidence"].isArray())
+        for (const auto& e : j["evidence"].items()) o.evidence.push_back(e.toJsString());
+    return true;
 }
 
 MinecraftMonitor::MinecraftMonitor(const SignatureMatcher& matcher, MonitorOptions opts)

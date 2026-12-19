@@ -1,5 +1,6 @@
 #include "noescape_sdk.h"
 #include "noescape/core/engine.hpp"
+#include "noescape/minecraft/reporter.hpp"
 #include "noescape/overlay/overlay_detector.hpp"
 #include "noescape/core/logger.hpp"
 #include "noescape/core/version.hpp"
@@ -34,6 +35,7 @@ void SetActiveEngine(std::shared_ptr<noescape::core::AntiCheatEngine> e) {
 std::mutex g_input_mutex;
 std::mutex g_preinit_mutex;
 std::string g_panel_pin;
+std::string g_panel_url, g_panel_secret;
 bool g_host_uses_jit = false;
 float g_accum_pitch = 0.0f;
 float g_accum_yaw = 0.0f;
@@ -215,6 +217,8 @@ int NoEscape_Init(const NoEscapeConfig* config) {
         engineCfg.hostUsesJit = g_host_uses_jit;
     }
     g_engine = std::make_shared<noescape::core::AntiCheatEngine>(engineCfg);
+    g_panel_url = engineCfg.panelUrl;
+    g_panel_secret = engineCfg.secretKey;
 
     // Wire violation callback to notify the registered C callback for every detection event
     g_engine->SetViolationCallback([](const noescape::core::DetectionEvent& ev) {
@@ -236,6 +240,7 @@ int NoEscape_Init(const NoEscapeConfig* config) {
 }
 
 void NoEscape_Shutdown(void) {
+    NoEscape_DisableMinecraft();
     std::lock_guard<std::mutex> lock(g_lifecycle_mutex);
     SetActiveEngine(nullptr);
 
@@ -371,6 +376,67 @@ void NoEscape_SetPanelPin(const char* spki_sha256_hex) {
 void NoEscape_SetHostUsesJit(bool uses_jit) {
     std::lock_guard<std::mutex> l(g_preinit_mutex);
     g_host_uses_jit = uses_jit;
+}
+
+namespace {
+struct McService {
+    noescape::minecraft::SignatureMatcher matcher;
+    std::unique_ptr<noescape::network::PanelClient> panel;
+    std::unique_ptr<noescape::minecraft::MinecraftMonitor> monitor;
+    std::unique_ptr<noescape::minecraft::MinecraftReporter> reporter;
+};
+std::mutex g_mc_mutex;
+std::unique_ptr<McService> g_mc;
+}  // namespace
+
+int NoEscape_EnableMinecraft(const char* catalog_path, const char* agent_log_path, const char* policy_profile,
+                             uint32_t interval_ms) {
+    if (!catalog_path) return 1;
+    std::string url, secret, pin;
+    {
+        std::lock_guard<std::mutex> l(g_lifecycle_mutex);
+        if (!g_engine) return 2;  // Init first: the report channel needs the panel settings
+        url = g_panel_url; secret = g_panel_secret;
+    }
+    {
+        std::lock_guard<std::mutex> l(g_preinit_mutex);
+        pin = g_panel_pin;
+    }
+    auto svc = std::make_unique<McService>();
+    std::string err;
+    if (!svc->matcher.LoadFile(catalog_path, &err)) return 3;  // fail closed: no catalog, no verdicts
+    svc->panel = std::make_unique<noescape::network::PanelClient>(url, secret, pin);
+    noescape::minecraft::MonitorOptions mo;
+    if (policy_profile) mo.policyProfile = policy_profile;
+    svc->monitor = std::make_unique<noescape::minecraft::MinecraftMonitor>(svc->matcher, mo);
+    noescape::minecraft::ReporterOptions ro;
+    if (agent_log_path) ro.agentLogPath = agent_log_path;
+    if (interval_ms >= 500) ro.interval = std::chrono::milliseconds(interval_ms);
+    svc->reporter = std::make_unique<noescape::minecraft::MinecraftReporter>(*svc->monitor, *svc->panel, ro);
+    // Only corroborated evidence reaches the engine's own ban path; a single verdict is reported, not enforced.
+    svc->reporter->SetOnBanRecommended([](const noescape::minecraft::Observation& o) {
+        if (auto e = ActiveEngine()) {
+            auto ev = noescape::minecraft::MinecraftMonitor::ToEvent(o);
+            ev.severity = noescape::core::Severity::CRITICAL;
+            ev.confidence = noescape::core::ConfidenceLevel::CORROBORATED_ANOMALY;
+            ev.corroborating_sources = 2;
+            e->ProcessDetection(ev);
+        }
+    });
+    svc->reporter->Start();
+    std::lock_guard<std::mutex> l(g_mc_mutex);
+    if (g_mc) g_mc->reporter->Stop();
+    g_mc = std::move(svc);
+    return 0;
+}
+
+void NoEscape_DisableMinecraft(void) {
+    std::unique_ptr<McService> old;
+    {
+        std::lock_guard<std::mutex> l(g_mc_mutex);
+        old = std::move(g_mc);
+    }
+    if (old) old->reporter->Stop();
 }
 
 int NoEscape_ReportExternalDetection(const char* type_name, uint32_t severity, const char* component,

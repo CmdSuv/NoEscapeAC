@@ -77,6 +77,9 @@
 
 ---
 
+### 🎮 Minecraft (Folia 1.21.11) integration
+All checks run **client-side**; the server plugin only receives signed reports and decides. The client matches the Craftlime v3 signature catalog against the mods folder, launch arguments and every class loaded into the JVM (JVMTI agent). See [`MINECRAFT_PROTOCOL.md`](MINECRAFT_PROTOCOL.md) for the plugin contract and `tools/reference_server.py` for a reference receiver.
+
 ### 🚀 Build & Verification
 
 #### Prerequisites

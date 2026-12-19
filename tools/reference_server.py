@@ -185,7 +185,8 @@ class H(BaseHTTPRequestHandler):
             fresh = abs(time.time() - int(d["timestamp"])) <= MAX_SKEW and fresh_nonce(d.get("nonce"))
         except (ValueError, KeyError, TypeError):
             return self._send(400, {"error": "bad request"})
-        if not (self.path.endswith("/heartbeat") or self.path.endswith("/alert") or self.path.endswith("/attest")):
+        if not (self.path.endswith("/heartbeat") or self.path.endswith("/alert") or self.path.endswith("/attest")
+                or self.path.endswith("/minecraft/report")):
             return self._send(404, {"error": "not found"})
         if not fresh:
             return self._send(403, {"error": "stale or replayed request"})
@@ -199,7 +200,38 @@ class H(BaseHTTPRequestHandler):
         if self.path.endswith("/attest"):
             ok = self._attest(hwid, d)
             return self._send(200 if ok else 403, {"ok": ok})
+        if self.path.endswith("/minecraft/report"):
+            return self._minecraft_report(hwid, d)
         self._send(200, {"ok": True})
+
+    def _minecraft_report(self, hwid, d):
+        """Reference handling of POST /minecraft/report (see MINECRAFT_PROTOCOL.md).
+
+        The report is a CLAIM by the client, signed with the shared secret. A real plugin must additionally
+        (a) match mc.uuid/mc.username to the player connected on this very server,
+        (b) apply its own ban policy: `ban_recommended` is advice, never a command,
+        (c) treat coverage_gaps > 0 as "not verified clean".
+        """
+        mc = d.get("mc")
+        obs = d.get("observations")
+        if not isinstance(mc, dict) or not isinstance(obs, list) or len(obs) > 200:
+            return self._send(400, {"error": "bad report"})
+        if not isinstance(d.get("session_id"), str) or not isinstance(d.get("sequence"), int):
+            return self._send(400, {"error": "bad report"})
+        for o in obs:
+            if not isinstance(o, dict) or not str(o.get("type", "")).startswith("MINECRAFT_"):
+                return self._send(400, {"error": "bad observation"})
+        with _challenge_lock:
+            seen = _sessions.setdefault("mc:" + d["session_id"], {"seq": 0})
+            if d["sequence"] <= seen["seq"]:
+                return self._send(409, {"error": "sequence replayed or out of order"})
+            gap = d["sequence"] != seen["seq"] + 1
+            seen["seq"] = d["sequence"]
+        log = os.environ.get("NOESCAPE_REF_LOG")
+        if log:
+            with open(log, "a") as f:
+                f.write(json.dumps(d, sort_keys=True) + "\n")
+        self._send(200, {"ok": True, "accepted": len(obs), "sequence_gap": gap})
 
 
 srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)

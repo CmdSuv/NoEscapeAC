@@ -32,6 +32,9 @@ struct Observation {
 // One-line JSON form (JSONL) used by the agent log and the report protocol.
 std::string ObservationToJson(const Observation& o);
 
+// Parses the line written by ObservationToJson (agent log lines). False on anything malformed.
+bool ObservationFromJson(const std::string& line, Observation& out);
+
 struct MonitorOptions {
     std::string policyProfile;     // "", strict_competitive, survival_smp, anarchy_creative
     size_t maxJarsPerPass{600};    // beyond this the pass is reported as partial

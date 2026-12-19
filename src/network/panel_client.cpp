@@ -223,6 +223,12 @@ std::string JsonEscape(const std::string& in) {
     return out;
 }
 
+std::string McJson(const MinecraftIdentity& m) {
+    return std::string("{\"uuid\":\"") + JsonEscape(m.uuid) + "\",\"username\":\"" + JsonEscape(m.username) +
+           "\",\"server\":\"" + JsonEscape(m.server_host) + "\",\"version\":\"" + JsonEscape(m.version) +
+           "\",\"loader\":\"" + JsonEscape(m.loader) + "\",\"launcher\":\"" + JsonEscape(m.launcher) + "\"}";
+}
+
 std::string JsonString(const std::string& body, const std::string& key, size_t from = 0) {
     std::string pat = "\"" + key + "\":\"";
     size_t p = body.find(pat, from);
@@ -633,6 +639,7 @@ HeartbeatResult PanelClient::Heartbeat(uint32_t current_threat_score, const std:
          << "\"nonce\":\"" << pkt.nonce << "\","
          << "\"key_id\":\"" << JsonEscape(key_id_) << "\","
          << "\"build_version\":\"" << JsonEscape(client_build_version_) << "\","
+         << (mc_.empty() ? std::string() : "\"mc\":" + McJson(mc_) + ",")
          << "\"client_ephemeral_pubkey\":\"" << JsonEscape(pkt.client_ephemeral_pubkey) << "\","
          << "\"ed25519_signature\":\"" << JsonEscape(pkt.ed25519_signature) << "\""
          << "}";
@@ -702,6 +709,30 @@ bool PanelClient::SendAttestation(const AttestChallenge& challenge, const std::s
     return res.status >= 200 && res.status < 300;
 }
 
+
+std::string PanelClient::BuildMinecraftReportBody(const MinecraftReportPayload& p) const {
+    uint64_t now = static_cast<uint64_t>(std::time(nullptr));
+    std::ostringstream j;
+    j << "{\"hwid\":\"" << JsonEscape(hwid_) << "\",\"timestamp\":" << now << ",\"nonce\":\"" << RandomNonce()
+      << "\",\"key_id\":\"" << JsonEscape(key_id_) << "\",\"build_version\":\"" << JsonEscape(client_build_version_)
+      << "\",\"mc\":" << McJson(mc_) << ",\"session_id\":\"" << JsonEscape(p.session_id) << "\",\"sequence\":" << p.sequence
+      << ",\"catalog_version\":\"" << JsonEscape(p.catalog_version) << "\",\"confidence\":\"" << JsonEscape(p.confidence)
+      << "\",\"ban_recommended\":" << (p.ban_recommended ? "true" : "false")
+      << ",\"corroborated\":" << (p.corroborated ? "true" : "false") << ",\"coverage_gaps\":" << p.coverage_gaps
+      << ",\"observations\":[";
+    for (size_t i = 0; i < p.observations_json.size(); ++i) j << (i ? "," : "") << p.observations_json[i];
+    j << "]}";
+    return j.str();
+}
+
+MinecraftReportAck PanelClient::SendMinecraftReport(const MinecraftReportPayload& p) {
+    MinecraftReportAck ack;
+    auto res = Request(ParseUrl(base_url_ + "/minecraft/report"), "POST", BuildMinecraftReportBody(p), 4000);
+    ack.http_status = res.status;
+    ack.ok = res.status >= 200 && res.status < 300;
+    return ack;
+}
+
 bool PanelClient::SendBanReport(const core::DetectionEvent& event, uint32_t current_threat_score) {
     uint64_t now = static_cast<uint64_t>(std::time(nullptr));
     uint64_t eventUtcMs = (event.timestamp_utc_ms != 0) ? event.timestamp_utc_ms : core::GetUtcTimeMs();
@@ -712,6 +743,7 @@ bool PanelClient::SendBanReport(const core::DetectionEvent& event, uint32_t curr
          << "\"event_timestamp_ms\":" << eventUtcMs << ","
          << "\"nonce\":\"" << RandomNonce() << "\","
          << "\"key_id\":\"" << JsonEscape(key_id_) << "\","
+         << (mc_.empty() ? std::string() : "\"mc\":" + McJson(mc_) + ",")
          << "\"threat_score\":" << current_threat_score << ","
          << "\"type\":\"" << core::DetectionEvent::TypeToString(event.type) << "\","
          << "\"category\":\"" << core::DetectionEvent::CategoryToString(event.category) << "\","
