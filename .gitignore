@@ -15,5 +15,6 @@ __pycache__/
 .vscode/
 .idea/
 compile_commands.json
+.gradle/
 
 *.zip
