@@ -398,6 +398,8 @@ struct SignatureMatcher::Impl {
     std::vector<Identity> identity;
     std::map<std::string, Profile> profiles;
     std::vector<Json> rules;
+    std::unordered_set<std::string> apiValues;       // every api_jvm value
+    std::unordered_set<std::string> apiPlainValues;  // those without '/', matched as '.member' suffixes
 
     const TypeSpec& spec(const std::string& t) const { return types[typeIndex.at(t)].second; }
     const TypeSpec* specOrNull(const std::string& t) const {
@@ -490,6 +492,12 @@ struct SignatureMatcher::Impl {
             profiles[m.first] = std::move(p);
         }
         for (const Json& r : db["rules"].items()) rules.push_back(r);
+        if (auto it = byType.find("api_jvm"); it != byType.end()) {
+            for (const Record* r : it->second) {
+                apiValues.insert(r->value);
+                if (!Contains(r->value, "/")) apiPlainValues.insert(r->value);
+            }
+        }
         loaded = true;
         return true;
     }
@@ -1286,6 +1294,18 @@ bool SignatureMatcher::LoadFile(const std::string& path, std::string* error) {
 bool SignatureMatcher::loaded() const { return impl_ && impl_->loaded; }
 const std::string& SignatureMatcher::version() const { return impl_->version; }
 size_t SignatureMatcher::recordCount() const { return impl_->records.size(); }
+
+bool SignatureMatcher::ApiRefRelevant(std::string_view ref) const {
+    if (!loaded()) return false;
+    const auto& values = impl_->apiValues;
+    std::string rl = Lower(ref);
+    if (values.count(rl)) return true;
+    for (size_t i = rl.find('.'); i != std::string::npos; i = rl.find('.', i + 1)) {
+        if (values.count(rl.substr(0, i))) return true;                 // startsWith(v + '.')
+        if (impl_->apiPlainValues.count(rl.substr(i + 1))) return true;  // endsWith('.' + v), v without '/'
+    }
+    return false;
+}
 
 ScanResult SignatureMatcher::Scan(const ScanTarget& target, std::string_view profile) const {
     if (!loaded()) return ScanResult{};

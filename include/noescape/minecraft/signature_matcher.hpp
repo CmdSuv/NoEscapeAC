@@ -116,6 +116,10 @@ public:
     const std::string& version() const;
     size_t recordCount() const;
 
+    // True when `ref` ('owner/Class.member', any case) could hit an api_jvm record. Collectors use it to keep only
+    // the references worth handing to Scan() (a modded game loads tens of thousands of unrelated ones).
+    bool ApiRefRelevant(std::string_view ref) const;
+
     // `profile` selects a policy profile for restricted mods ("" = none).
     ScanResult Scan(const ScanTarget& target, std::string_view profile = {}) const;
 
