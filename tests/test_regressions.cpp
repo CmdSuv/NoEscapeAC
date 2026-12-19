@@ -17,6 +17,11 @@
 #endif
 #include <cmath>
 #include <cstdio>
+#include <vector>
+#include <string>
+#include <sstream>
+#include <cctype>
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <thread>
@@ -793,13 +798,57 @@ TEST(Regression, OverlayTitleSpoofingCaughtByPidVerification) {
 #endif
 }
 
+#if defined(_WIN32)
+namespace {
+// The boot options the loader recorded, e.g. " NOEXECUTE=OPTIN  TESTSIGNING  DEBUG  DEBUGPORT=COM1",
+// as upper-case tokens. Readable without elevation, and independent of the code-integrity query
+// the kernel audit uses.
+std::vector<std::string> BootStartOptions() {
+    char buf[4096] = {};
+    DWORD size = sizeof(buf);
+    if (RegGetValueA(HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Control", "SystemStartOptions",
+                     RRF_RT_REG_SZ, nullptr, buf, &size) != ERROR_SUCCESS) {
+        return {};
+    }
+    std::vector<std::string> tokens;
+    std::istringstream iss(buf);
+    for (std::string t; iss >> t;) {
+        for (auto& c : t) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        tokens.push_back(t);
+    }
+    return tokens;
+}
+} // namespace
+#endif
+
 TEST(Regression, KernelIntegrityAndExternalHandleAuditCleanOnHealthyHost) {
     auto kernelAnomalies = forensics::ArtifactAnalyzer::Instance().CheckKernelEnvironmentIntegrity();
     for (const auto& a : kernelAnomalies) {
         std::printf("\n  kernel anomaly: %s (%s, %s)", a.matched_signature.c_str(), a.path.c_str(),
                     a.artifact_type.c_str());
     }
+#if defined(_WIN32)
+    // A host is not necessarily "healthy" by anti-cheat standards: GitHub's Windows runners boot
+    // with test signing / debug mode, which the audit rightly reports. Check both directions
+    // against the host's boot options instead: every finding matches a setting the host really
+    // has, and a host with such a setting gets the finding.
+    const auto options = BootStartOptions();
+    auto hasOption = [&](const char* name) {
+        return std::find(options.begin(), options.end(), name) != options.end();
+    };
+    std::printf("\n  boot options:");
+    for (const auto& o : options) std::printf(" %s", o.c_str());
+    size_t dseFindings = 0, debuggerFindings = 0;
+    for (const auto& a : kernelAnomalies) {
+        if (a.matched_signature == "DSE_TestSigningOrDebugMode") ++dseFindings;
+        if (a.matched_signature == "Ring0KernelDebugger") ++debuggerFindings;
+    }
+    ASSERT_EQ(dseFindings, (hasOption("TESTSIGNING") || hasOption("DEBUG")) ? 1u : 0u);
+    if (debuggerFindings > 0) ASSERT_TRUE(hasOption("DEBUG")); // an attached kernel debugger needs a debug boot
+    ASSERT_EQ(kernelAnomalies.size(), dseFindings + debuggerFindings);
+#else
     ASSERT_EQ(kernelAnomalies.size(), 0u);
+#endif
 
     auto extReaders = forensics::ProcessAnalyzer::Instance().DetectExternalMemoryReaders();
     for (const auto& r : extReaders) {

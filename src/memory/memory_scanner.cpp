@@ -15,9 +15,11 @@
 #include <filesystem>
 #include <chrono>
 #include <thread>
+#include <optional>
 
 #if defined(_WIN32)
 #include <windows.h>
+#include <malloc.h>
 #include <psapi.h>
 #include <tlhelp32.h>
 #include <wintrust.h>
@@ -117,6 +119,56 @@ static bool ScanChunkSafe(uintptr_t chunkStart,
     return true;
 #endif
 }
+
+#if defined(_WIN32)
+// Sorted allocation bases of the reservations holding heap segments (the Windows counterpart
+// of Linux's "[heap]" mapping). Walking a heap holds its lock and visits every block, so
+// ScanSignatures only calls this once a data signature has matched in private memory.
+std::vector<uintptr_t> CollectHeapSegmentBases() {
+    std::vector<uintptr_t> bases;
+    std::vector<HANDLE> heaps(64);
+    DWORD count = GetProcessHeaps(static_cast<DWORD>(heaps.size()), heaps.data());
+    if (count > heaps.size()) {
+        heaps.resize(count + 16);
+        count = GetProcessHeaps(static_cast<DWORD>(heaps.size()), heaps.data());
+    }
+    if (count == 0 || count > heaps.size()) return bases;
+    heaps.resize(count);
+
+    const HANDLE processHeap = GetProcessHeap();
+    const HANDLE crtHeap = reinterpret_cast<HANDLE>(_get_heap_handle());
+
+    // Allocating from a heap while walking it (even on this thread, which owns its lock)
+    // changes it under HeapWalk: collect into storage reserved up front only.
+    constexpr size_t kMaxSegments = 1024;
+    bases.reserve(kMaxSegments);
+    for (HANDLE heap : heaps) {
+        // HeapLock on a HEAP_NO_SERIALIZE heap is undefined, and such a heap may be in use by
+        // another thread. The low-fragmentation heap requires serialization, so an LFH heap,
+        // like the process and CRT heaps, is safe to lock and walk.
+        bool serialized = (heap == processHeap || heap == crtHeap);
+        if (!serialized) {
+            ULONG mode = 0;
+            serialized = HeapQueryInformation(heap, HeapCompatibilityInformation, &mode, sizeof(mode), nullptr) &&
+                         mode == 2;
+        }
+        if (!serialized || !HeapLock(heap)) continue;
+        PROCESS_HEAP_ENTRY entry{};
+        while (HeapWalk(heap, &entry)) {
+            if ((entry.wFlags & PROCESS_HEAP_REGION) && bases.size() < kMaxSegments) {
+                MEMORY_BASIC_INFORMATION mbi{};
+                if (VirtualQuery(entry.lpData, &mbi, sizeof(mbi)) != 0 && mbi.AllocationBase) {
+                    bases.push_back(reinterpret_cast<uintptr_t>(mbi.AllocationBase));
+                }
+            }
+        }
+        HeapUnlock(heap);
+    }
+    std::sort(bases.begin(), bases.end());
+    bases.erase(std::unique(bases.begin(), bases.end()), bases.end());
+    return bases;
+}
+#endif
 
 } // namespace
 
@@ -523,6 +575,9 @@ std::vector<core::DetectionEvent> MemoryScanner::ScanSignatures(const std::vecto
     size_t scannedRegionsCount = 0;
     bool budgetExhausted = false;
     uintptr_t nextCursor = 0;
+#if defined(_WIN32)
+    std::optional<std::vector<uintptr_t>> heapSegmentBases; // walked on the first data match only
+#endif
 
     for (const auto& r : regions) {
         if (budgetExhausted) break;
@@ -538,7 +593,12 @@ std::vector<core::DetectionEvent> MemoryScanner::ScanSignatures(const std::vecto
         if (r.pathname.rfind("/dev/", 0) == 0) continue;
         // Non-executable heap and thread stacks contain normal runtime allocations, local variables,
         // and string tables. Skip non-executable heap/stack regions to eliminate false positives.
+        // (Windows heap regions carry no name: they are recognised when a match is found, below.)
         if (!r.executable && (r.pathname == "[heap]" || r.pathname.rfind("[stack", 0) == 0)) continue;
+#if defined(_WIN32)
+        // -1: not yet known. Only private, non-executable regions can be (data) heap segments.
+        int regionIsHeap = (r.executable || r.is_backed_by_file) ? 0 : -1;
+#endif
 
 #if defined(_WIN32)
         // Windows paths are NT device paths ("\\Device\\HarddiskVolume3\\..."), never "/..."
@@ -609,6 +669,22 @@ std::vector<core::DetectionEvent> MemoryScanner::ScanSignatures(const std::vecto
                     }
                 }
                 if (isSelfMatch) continue;
+
+#if defined(_WIN32)
+                // Same policy as Linux's "[heap]" skip: heap memory holds arbitrary runtime data
+                // (chat text, file names), and freed blocks keep their old bytes, so a data match
+                // there is not evidence. Decided per region, with one heap walk per scan at most.
+                if (regionIsHeap < 0) {
+                    if (!heapSegmentBases) heapSegmentBases = CollectHeapSegmentBases();
+                    MEMORY_BASIC_INFORMATION mbi{};
+                    regionIsHeap = (VirtualQuery(reinterpret_cast<LPCVOID>(r.start), &mbi, sizeof(mbi)) != 0 &&
+                                    std::binary_search(heapSegmentBases->begin(), heapSegmentBases->end(),
+                                                       reinterpret_cast<uintptr_t>(mbi.AllocationBase)))
+                                       ? 1
+                                       : 0;
+                }
+                if (regionIsHeap == 1) continue;
+#endif
 
                 core::DetectionEvent ev;
                 ev.type = core::DetectionType::MEMORY_SIGNATURE_MATCH;

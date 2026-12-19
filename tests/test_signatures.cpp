@@ -14,6 +14,9 @@
 #include <vector>
 #include <string>
 #include <cstring>
+#include <cstdio>
+#include <cstdlib>
+#include <sstream>
 
 using namespace noescape::memory;
 using namespace noescape::core;
@@ -300,7 +303,36 @@ TEST(Signatures, CleanProcessHasNoSignatureFalsePositives) {
     auto sigs = MemoryScanner::GetDefaultCheatSignatures();
     auto events = MemoryScanner::Instance().ScanSignatures(sigs);
 
+    for (const auto& ev : events) std::printf("\n  unexpected: %s", ev.details.c_str());
     ASSERT_EQ(events.size(), 0);
+}
+
+TEST(Signatures, HeapDataIsNotSignatureEvidence) {
+#if defined(NOESCAPE_UNDER_SANITIZER)
+    return; // the sanitizer allocator serves malloc from anonymous mappings, not the heap
+#endif
+    // Heap memory holds arbitrary runtime data (chat text, file names) and freed blocks keep
+    // their bytes. Linux skips the non-executable "[heap]" for signatures; Windows heap
+    // regions are unnamed and used to be scanned, so a heap string matched DMA_TOOL rules.
+    char* buf = static_cast<char*>(std::malloc(128));
+    ASSERT_TRUE(buf != nullptr);
+    std::memset(buf, 0, 128);
+    std::memcpy(buf + 32, "VMMDLL", 6);
+    std::memcpy(buf + 80, "LC_MEM", 6);
+
+    auto events = MemoryScanner::Instance().ScanSignatures(MemoryScanner::GetDefaultCheatSignatures());
+    std::ostringstream a1, a2;
+    a1 << "0x" << std::hex << reinterpret_cast<uintptr_t>(buf + 32) << " ";
+    a2 << "0x" << std::hex << reinterpret_cast<uintptr_t>(buf + 80) << " ";
+    bool matchedHeapBuffer = false;
+    for (const auto& ev : events) {
+        if (ev.details.find(a1.str()) != std::string::npos || ev.details.find(a2.str()) != std::string::npos) {
+            matchedHeapBuffer = true;
+        }
+    }
+    std::memset(buf, 0, 128);
+    std::free(buf);
+    ASSERT_FALSE(matchedHeapBuffer);
 }
 
 TEST(Signatures, LiveMemoryAuditDetectionInAnonymousDataMemory) {
