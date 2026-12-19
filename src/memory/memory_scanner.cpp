@@ -8,6 +8,7 @@
 #include <ctime>
 #include <iomanip>
 #include <cstring>
+#include <cstddef>
 #include <algorithm>
 #include <atomic>
 #include <climits>
@@ -167,6 +168,72 @@ std::vector<uintptr_t> CollectHeapSegmentBases() {
     std::sort(bases.begin(), bases.end());
     bases.erase(std::unique(bases.begin(), bases.end()), bases.end());
     return bases;
+}
+#endif
+
+#if defined(__GLIBC__)
+// glibc thread arenas, the counterpart of Linux's "[heap]" (which is only the main arena, grown
+// with brk). Every other arena lives in unnamed anonymous heaps of HEAP_MAX_SIZE bytes, each
+// aligned to that size and starting with a heap_info header (malloc/arena.c):
+//     mstate ar_ptr;          the arena; in its first heap, the malloc_state right after the header
+//     heap_info* prev;        the arena's previous heap, null in its first heap
+//     size_t size;            bytes in use, page-aligned
+//     size_t mprotect_size;   bytes made read-write, page-aligned
+//     size_t pagesize;        since glibc 2.35
+// so the heap holding an address is that address rounded down, as in glibc's heap_for_ptr().
+// Headers are read with process_vm_readv (a stale address fails instead of faulting) and no arena
+// is locked; malloc_info() would lock every arena and reports no addresses anyway. Not recognised,
+// so still scanned: heaps of glibc.malloc.hugetlb=2 (other size and alignment) and the main arena's
+// mmap fallback when brk fails.
+constexpr uintptr_t kGlibcHeapMaxSize = sizeof(void*) == 8 ? (64u << 20) : (1u << 20);
+
+struct GlibcHeapInfo {
+    uintptr_t ar_ptr;
+    uintptr_t prev;
+    size_t size;
+    size_t mprotect_size;
+};
+
+bool ReadOwnMemory(uintptr_t addr, void* out, size_t len) {
+    struct iovec local { out, len };
+    struct iovec remote { reinterpret_cast<void*>(addr), len };
+    return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == static_cast<ssize_t>(len);
+}
+
+// sizeof(heap_info) with `fields` words, padded so that it plus two size words is a multiple of
+// MALLOC_ALIGNMENT: 32 (glibc < 2.35) or 48 bytes on 64-bit.
+constexpr size_t GlibcHeapInfoSize(size_t fields) {
+    constexpr size_t word = sizeof(size_t);
+    constexpr size_t align = std::max(2 * word, alignof(std::max_align_t));
+    return (fields * word + 2 * word + align - 1) / align * align - 2 * word;
+}
+
+bool ReadGlibcHeapInfo(uintptr_t heap, GlibcHeapInfo& h) {
+    static const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+    return ReadOwnMemory(heap, &h, sizeof(h)) && h.ar_ptr != 0 && h.size != 0 && h.size <= h.mprotect_size &&
+           h.mprotect_size <= kGlibcHeapMaxSize && h.size % page == 0 && h.mprotect_size % page == 0;
+}
+
+// Read-write size of the glibc thread-arena heap at `heap` (a kGlibcHeapMaxSize-aligned address),
+// or 0 when there is none.
+size_t GlibcArenaHeapSize(uintptr_t heap) {
+    GlibcHeapInfo h{};
+    if (!ReadGlibcHeapInfo(heap, h)) return 0;
+    uintptr_t first = heap;
+    if (h.prev != 0) {
+        // A later heap: the arena lives in the first one, whose header points to it as well.
+        first = h.ar_ptr & ~(kGlibcHeapMaxSize - 1);
+        GlibcHeapInfo f{};
+        if ((h.prev & (kGlibcHeapMaxSize - 1)) != 0 || first == heap || !ReadGlibcHeapInfo(first, f) ||
+            f.prev != 0 || f.ar_ptr != h.ar_ptr) {
+            return 0;
+        }
+    }
+    if (h.ar_ptr != first + GlibcHeapInfoSize(4) && h.ar_ptr != first + GlibcHeapInfoSize(5)) return 0;
+    // malloc_state starts with its lock word: 0 (free), 1 (taken) or 2 (taken, with waiters).
+    int lock = -1;
+    if (!ReadOwnMemory(h.ar_ptr, &lock, sizeof(lock)) || lock < 0 || lock > 2) return 0;
+    return h.mprotect_size;
 }
 #endif
 
@@ -577,6 +644,8 @@ std::vector<core::DetectionEvent> MemoryScanner::ScanSignatures(const std::vecto
     uintptr_t nextCursor = 0;
 #if defined(_WIN32)
     std::optional<std::vector<uintptr_t>> heapSegmentBases; // walked on the first data match only
+#elif defined(__GLIBC__)
+    std::vector<std::pair<uintptr_t, size_t>> arenaHeaps;   // heap address -> GlibcArenaHeapSize, read on data matches only
 #endif
 
     for (const auto& r : regions) {
@@ -593,11 +662,24 @@ std::vector<core::DetectionEvent> MemoryScanner::ScanSignatures(const std::vecto
         if (r.pathname.rfind("/dev/", 0) == 0) continue;
         // Non-executable heap and thread stacks contain normal runtime allocations, local variables,
         // and string tables. Skip non-executable heap/stack regions to eliminate false positives.
-        // (Windows heap regions carry no name: they are recognised when a match is found, below.)
+        // The rest of the heap carries no name. It is recognised only once a data signature matches
+        // in it (below), so a scan that finds nothing pays nothing:
+        //  - Windows heap segments (HeapWalk) and glibc thread arenas (heap_info header) are skipped
+        //    too. "[heap]" is only glibc's main arena: every other thread allocates from an arena of
+        //    its own, and the main thread's tcache hands it small chunks freed into those arenas.
+        //  - Allocations made as mappings of their own (glibc chunks above M_MMAP_THRESHOLD, Windows
+        //    blocks above the VirtualAlloc threshold) are still scanned. The mark of such a glibc
+        //    chunk, one size word at page offset 8, fits any plain anonymous mapping, and plain
+        //    anonymous mappings are where injected payloads and loader buffers live. Such chunks are
+        //    unmapped on free, so they leave no residue, and recurring large buffers move into the
+        //    arenas because each free raises glibc's threshold to the freed size (up to 32 MiB).
         if (!r.executable && (r.pathname == "[heap]" || r.pathname.rfind("[stack", 0) == 0)) continue;
 #if defined(_WIN32)
         // -1: not yet known. Only private, non-executable regions can be (data) heap segments.
         int regionIsHeap = (r.executable || r.is_backed_by_file) ? 0 : -1;
+#elif defined(__GLIBC__)
+        // Arena heaps are private, anonymous and (unless tampered with) never executable.
+        const bool mayHoldArenaHeap = !r.executable && !r.is_backed_by_file && !r.is_shared;
 #endif
 
 #if defined(_WIN32)
@@ -684,6 +766,19 @@ std::vector<core::DetectionEvent> MemoryScanner::ScanSignatures(const std::vecto
                                        : 0;
                 }
                 if (regionIsHeap == 1) continue;
+#elif defined(__GLIBC__)
+                // Same policy for glibc thread arenas, decided per match: one mapping can hold an
+                // arena heap and an adjacent, merged anonymous mapping, and only the heap's
+                // read-write part is glibc's.
+                if (mayHoldArenaHeap) {
+                    const uintptr_t heap = match.address & ~(kGlibcHeapMaxSize - 1);
+                    auto known = std::find_if(arenaHeaps.begin(), arenaHeaps.end(),
+                                              [heap](const auto& e) { return e.first == heap; });
+                    if (known == arenaHeaps.end()) {
+                        known = arenaHeaps.insert(arenaHeaps.end(), {heap, GlibcArenaHeapSize(heap)});
+                    }
+                    if (match.address + sig.Length() <= heap + known->second) continue;
+                }
 #endif
 
                 core::DetectionEvent ev;

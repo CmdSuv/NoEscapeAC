@@ -61,6 +61,14 @@ The `EvidenceCorrelator` enforces hardcoded suppression rules on weak signals:
 - **AddressSanitizer / ThreadSanitizer:** Allocates massive shadow memory regions (e.g., multi-gigabyte reservations). The `MemoryScanner` explicitly detects sanitizer shadow masks and excludes them from anonymous scan budgets.
 - **Development Boards:** FTDI USB-to-UART bridges, Raspberry Pi debuggers, and Xilinx developer boards are checked for legitimate developer configurations before assessing DMA cheat risk.
 
+### 4.3. Heap Memory and Data Signatures
+Heap memory holds arbitrary runtime data (chat text, file names) and freed chunks keep their bytes, so a data signature (`VMMDLL`, `LC_MEM`, `Speedhack.dll`) matching in non-executable heap is not evidence. `MemoryScanner::ScanSignatures` skips:
+- **Linux main arena:** the `[heap]` mapping (glibc's brk heap).
+- **glibc thread arenas:** unnamed anonymous heaps used by every other thread, and by the main thread when its tcache returns a small chunk that was freed into one of them. A match is dropped when the `HEAP_MAX_SIZE`-aligned address below it holds a valid `heap_info` header (its `ar_ptr` points to the arena's `malloc_state`) and the match lies in the heap's read-write part. Headers are read with `process_vm_readv`, only when a match occurs, and no arena is locked.
+- **Windows heap segments:** found with `GetProcessHeaps` + `HeapWalk`, once per scan and only when a match occurs.
+
+Allocations that get a mapping of their own (glibc chunks above `M_MMAP_THRESHOLD`, Windows blocks above the `VirtualAlloc` threshold) are still scanned. A glibc mmapped chunk is marked only by one size word at page offset 8, which any plain anonymous mapping could carry, and plain anonymous mappings are where injected payloads and loader buffers live. Such chunks are unmapped when freed, so they leave no residue, and glibc moves recurring large buffers into the arenas by raising the threshold on each such free (up to 32 MiB on 64-bit). Executable heap memory is always scanned.
+
 ---
 
 ## 5. Gradual Enforcement Pipeline

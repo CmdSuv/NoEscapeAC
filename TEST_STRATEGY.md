@@ -1,7 +1,7 @@
 # NoEscapeAC — Comprehensive Test Strategy & Verification Harness
 
 **Version:** 7.0 / Release 2.0  
-**Total Test Count:** 203 Unit & Regression Tests on Linux, 186 in the Windows build (Linux-only tests are compiled out)  
+**Total Test Count:** 206 Unit & Regression Tests on Linux, 186 in the Windows build (Linux-only tests are compiled out)  
 **Preload Verification:** 6/6 Integration Tests (100% Passing)  
 **Attribution:** Omar Yiğitcan Mengü (`@CmdSuv`) & OnlyCosmos (`@OnlyCosmos`)
 
@@ -13,7 +13,7 @@ The test harness operates via a lightweight, deterministic C++20 test framework 
 
 ```
 +-----------------------------------------------------------------------------------+
-|                            NOESCAPE TEST SUITE (203 TESTS)                        |
+|                            NOESCAPE TEST SUITE (206 TESTS)                        |
 +-----------------------------------------------------------------------------------+
 |  [Core Cryptography & Obfuscation] (8 Tests)                                      |
 |   - Crypto.Sha256StandardVectors, Crypto.HmacSha256StandardVectors                |

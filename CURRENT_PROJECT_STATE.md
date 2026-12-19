@@ -13,7 +13,7 @@
 | Validation Vector | Status | Metrics / Details |
 |---|---|---|
 | **C++20 Compilation** | **VERIFIED GREEN** | Compiled clean under GCC 16, Clang 17, MinGW-w64, and MSVC 2022. |
-| **Unit & Integration Tests (Linux)** | **203 / 203 PASSED (100%)** | Full Linux test suite `noescape_tests` passes with 100% green status via `./scripts/test_linux.sh`. |
+| **Unit & Integration Tests (Linux)** | **206 / 206 PASSED (100%)** | Full Linux test suite `noescape_tests` passes with 100% green status via `./scripts/test_linux.sh`. |
 | **Unit & Integration Tests (Windows PE)** | **186 tests (Linux-only tests compiled out)** | Windows PE test suite `noescape_tests.exe` runs under Wine via `./scripts/test_windows.sh`. With Ubuntu's mingw-w64 (msvcrt CRT) + Wine 9.0, 184–185 / 186 pass: `Regression.AuditLoopDetectsDeadWatchdog` and, intermittently, `Hardening.WatchdogThreadLifecycleClean` fail because the IAT audit flags msvcrt data imports (`_fmode`, `_commode`, `__initenv`) as hooks (pre-existing, not yet fixed). |
 | **Cross-Platform Test Runner** | **VERIFIED GREEN** | `./scripts/test_all.sh` executes dual-platform test matrix back-to-back with 100% pass rate. |
 | **Git Commit History Integrity** | **SANITIZED & CLEAN** | Strictly Omar Yiğitcan Mengü (`@CmdSuv`) & OnlyCosmos (`@OnlyCosmos`) attribution; zero AI artifacts. |

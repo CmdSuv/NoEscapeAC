@@ -16,7 +16,34 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
+#include <cstdint>
 #include <sstream>
+#include <thread>
+
+namespace {
+// True when a scan reported a signature match at one of these addresses.
+bool ReportedAt(const std::vector<noescape::core::DetectionEvent>& events, std::initializer_list<const void*> addrs) {
+    for (const void* a : addrs) {
+        std::ostringstream needle;
+        needle << "0x" << std::hex << reinterpret_cast<uintptr_t>(a) << " ";
+        for (const auto& ev : events) {
+            if (ev.details.find(needle.str()) != std::string::npos) return true;
+        }
+    }
+    return false;
+}
+
+#if !defined(_WIN32) && defined(__GLIBC__)
+// The /proc/self/maps name of the mapping holding `p` ("" for an unnamed anonymous mapping).
+std::string MappingNameOf(const void* p) {
+    const auto a = reinterpret_cast<uintptr_t>(p);
+    for (const auto& r : noescape::memory::MemoryScanner::Instance().QueryMemoryRegions(true)) {
+        if (a >= r.start && a < r.end) return r.pathname;
+    }
+    return "<unmapped>";
+}
+#endif
+} // namespace
 
 using namespace noescape::memory;
 using namespace noescape::core;
@@ -325,19 +352,114 @@ TEST(Signatures, HeapDataIsNotSignatureEvidence) {
     std::memcpy(buf + 80, "LC_MEM", 6);
 
     auto events = MemoryScanner::Instance().ScanSignatures(MemoryScanner::GetDefaultCheatSignatures());
-    std::ostringstream a1, a2;
-    a1 << "0x" << std::hex << reinterpret_cast<uintptr_t>(buf + 32) << " ";
-    a2 << "0x" << std::hex << reinterpret_cast<uintptr_t>(buf + 80) << " ";
-    bool matchedHeapBuffer = false;
-    for (const auto& ev : events) {
-        if (ev.details.find(a1.str()) != std::string::npos || ev.details.find(a2.str()) != std::string::npos) {
-            matchedHeapBuffer = true;
-        }
-    }
+    const bool matchedHeapBuffer = ReportedAt(events, {buf + 32, buf + 80});
     std::memset(buf, 0, kSize);
     std::free(buf);
     ASSERT_FALSE(matchedHeapBuffer);
 }
+
+#if !defined(_WIN32) && defined(__GLIBC__)
+// glibc's HEAP_MAX_SIZE: size and alignment of each thread-arena heap.
+constexpr uintptr_t kGlibcHeapMax = sizeof(void*) == 8 ? (64u << 20) : (1u << 20);
+
+TEST(Signatures, ThreadArenaHeapDataIsNotSignatureEvidence) {
+#if defined(NOESCAPE_UNDER_SANITIZER)
+    return; // the sanitizer allocator replaces glibc malloc and its arenas
+#endif
+    // "[heap]" is only glibc's main arena. Every other thread allocates from its own arena, an
+    // unnamed anonymous mapping, and the main thread's tcache hands small chunks freed there back
+    // to the main thread, so chat-sized strings routinely live in thread arenas.
+    constexpr size_t kSmall = 128;       // tcache-sized
+    constexpr size_t kFill = 100 * 1024; // below M_MMAP_THRESHOLD, so served by the arena
+    char* live = nullptr;
+    char* freed = nullptr;
+    std::vector<char*> fill;
+    std::thread([&] {
+        freed = static_cast<char*>(std::malloc(kSmall));
+        live = static_cast<char*>(std::malloc(kSmall)); // so that `freed` does not border the top chunk
+        if (!freed || !live) return;
+        std::memset(live, 0, kSmall);
+        std::memcpy(live + 32, "VMMDLL", 6);
+        std::memset(freed, 0, kSmall);
+        std::memcpy(freed + 32, "LC_MEM", 6);
+        std::free(freed); // a freed chunk keeps its bytes past the first 16 (free-list links)
+        // Grow the arena past one heap: a later heap's header points back to the first one's arena.
+        // One heap cannot hold this many chunks.
+        const uintptr_t firstHeap = reinterpret_cast<uintptr_t>(live) & ~(kGlibcHeapMax - 1);
+        while (fill.size() < kGlibcHeapMax / kFill + 2) {
+            char* p = static_cast<char*>(std::malloc(kFill));
+            if (!p) break;
+            fill.push_back(p);
+            if ((reinterpret_cast<uintptr_t>(p) & ~(kGlibcHeapMax - 1)) != firstHeap) break;
+        }
+    }).join();
+    ASSERT_TRUE(live != nullptr && freed != nullptr && !fill.empty());
+    auto release = [&] {
+        std::memset(live, 0, kSmall);
+        std::free(live);
+        for (char* p : fill) std::free(p);
+    };
+
+    // The thread is handed the main arena only with MALLOC_ARENA_MAX=1 or once the arena limit
+    // is reached; "[heap]" covers that case.
+    if (MappingNameOf(live) == "[heap]") {
+        std::printf("\n  note: the thread was served by the main arena; thread arenas not exercised");
+        release();
+        return;
+    }
+    char* laterHeap = fill.back();
+    std::memcpy(laterHeap + 32, "Speedhack.dll", 13);
+
+    auto events = MemoryScanner::Instance().ScanSignatures(MemoryScanner::GetDefaultCheatSignatures());
+    const bool reported = ReportedAt(events, {live + 32, freed + 32, laterHeap + 32});
+    const bool coveredLaterHeap = (reinterpret_cast<uintptr_t>(laterHeap) & ~(kGlibcHeapMax - 1)) !=
+                                  (reinterpret_cast<uintptr_t>(live) & ~(kGlibcHeapMax - 1));
+    std::memset(laterHeap + 32, 0, 13);
+    release();
+    ASSERT_TRUE(coveredLaterHeap);
+    ASSERT_FALSE(reported);
+}
+
+TEST(Signatures, LargeMallocChunkIsStillScanned) {
+#if defined(NOESCAPE_UNDER_SANITIZER)
+    return; // the sanitizer allocator replaces glibc malloc
+#endif
+    // Chunks above M_MMAP_THRESHOLD are mappings of their own and are deliberately still scanned
+    // (see ScanSignatures). 40 MiB is above the highest threshold glibc's dynamic adjustment
+    // reaches (32 MiB on 64-bit), so this one is mmapped whatever earlier tests freed.
+    constexpr size_t kSize = 40u << 20;
+    char* buf = static_cast<char*>(std::malloc(kSize));
+    ASSERT_TRUE(buf != nullptr);
+    const bool mmapped = MappingNameOf(buf).empty(); // not "[heap]": a mapping of its own
+    std::memcpy(buf + 4096, "VMMDLL", 6);
+
+    auto events = MemoryScanner::Instance().ScanSignatures(MemoryScanner::GetDefaultCheatSignatures());
+    const bool reported = ReportedAt(events, {buf + 4096});
+    std::memset(buf + 4096, 0, 6);
+    std::free(buf);
+    ASSERT_TRUE(mmapped);
+    ASSERT_TRUE(reported);
+}
+
+TEST(Signatures, HeapAlignedAnonymousMappingIsStillScanned) {
+    // Shaped like a thread-arena heap (read-write at a HEAP_MAX_SIZE-aligned address, the rest of
+    // the reservation inaccessible) but without a heap_info header: alignment is not proof.
+    const size_t reserve = 2 * kGlibcHeapMax;
+    void* raw = mmap(nullptr, reserve, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    ASSERT_TRUE(raw != MAP_FAILED);
+    char* base = reinterpret_cast<char*>((reinterpret_cast<uintptr_t>(raw) + kGlibcHeapMax - 1) & ~(kGlibcHeapMax - 1));
+    const bool writable = mprotect(base, 64 * 1024, PROT_READ | PROT_WRITE) == 0;
+    bool reported = false;
+    if (writable) {
+        std::memcpy(base + 4096, "VMMDLL", 6);
+        reported = ReportedAt(MemoryScanner::Instance().ScanSignatures(MemoryScanner::GetDefaultCheatSignatures()),
+                              {base + 4096});
+    }
+    munmap(raw, reserve);
+    ASSERT_TRUE(writable);
+    ASSERT_TRUE(reported);
+}
+#endif
 
 TEST(Signatures, LiveMemoryAuditDetectionInAnonymousDataMemory) {
     // Allocate anonymous non-executable (data) memory: PROT_READ | PROT_WRITE
