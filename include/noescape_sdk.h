@@ -156,22 +156,6 @@ NOESCAPE_API void NoEscape_EndSession(void);
 NOESCAPE_API void NoEscape_BeginMatch(const char* match_id);
 NOESCAPE_API void NoEscape_EndMatch(void);
 
-// Reports a detection found by an embedding component (e.g. the JVMTI agent) into the running engine.
-// `type_name` is a DetectionType name such as "MINECRAFT_CHEAT_CLIENT"; unknown names are ignored.
-// `severity`: 0=INFO..5=FATAL_BAN. Returns 0 when delivered, non-zero when no engine is active.
-NOESCAPE_API int NoEscape_ReportExternalDetection(const char* type_name, uint32_t severity, const char* component,
-                                                  const char* details, const char* evidence_hash);
-
-// Minecraft client integration (see MINECRAFT_PROTOCOL.md). Starts a background worker that watches the
-// running Minecraft client (JVM arguments, mods folder, agents), tails the JVMTI agent's log and sends signed
-// reports to the panel URL given to NoEscape_Init. Call after NoEscape_Init. Returns 0 on success.
-//   catalog_path   signature catalog (craftlime_signatures.v3.0.0.json)
-//   agent_log_path JSONL written by the JVMTI agent (log=...), or NULL
-//   policy_profile "", "strict_competitive", "survival_smp" or "anarchy_creative"
-NOESCAPE_API int NoEscape_EnableMinecraft(const char* catalog_path, const char* agent_log_path,
-                                          const char* policy_profile, uint32_t interval_ms);
-NOESCAPE_API void NoEscape_DisableMinecraft(void);
-
 // Production Configuration Validation (Release 1.4)
 // Validates an anti-cheat configuration. Returns 0 if valid, non-zero error code if invalid.
 NOESCAPE_API int NoEscape_ValidateConfig(const NoEscapeConfig* config, char* error_buf, size_t error_buf_size);

@@ -167,12 +167,6 @@ std::vector<ProcessRecord> ProcessAnalyzer::EnumerateProcesses() {
         if (cmdlineFile.is_open()) {
             std::string cmdContent((std::istreambuf_iterator<char>(cmdlineFile)),
                                     std::istreambuf_iterator<char>());
-            for (size_t a = 0; a < cmdContent.size();) {
-                size_t e = cmdContent.find('\0', a);
-                if (e == std::string::npos) e = cmdContent.size();
-                rec.argv.emplace_back(cmdContent, a, e - a);
-                a = e + 1;
-            }
             for (char& c : cmdContent) {
                 if (c == '\0') c = ' ';
             }

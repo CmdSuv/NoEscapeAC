@@ -61,35 +61,6 @@ struct HeartbeatResult {
     AttestChallenge challenge;
 };
 
-// Who is playing. Taken from the Minecraft launch arguments (never the access token). The plugin must still
-// verify the claim against the player it sees on the server: a client can lie about its own name.
-struct MinecraftIdentity {
-    std::string uuid;      // dashed lowercase, empty when unknown
-    std::string username;
-    std::string server_host;
-    std::string version;   // e.g. 1.21.11
-    std::string loader;    // vanilla | fabric | quilt | forge | neoforge | ...
-    std::string launcher;
-    bool empty() const { return uuid.empty() && username.empty(); }
-};
-
-// One batch for POST /minecraft/report. `observations_json` holds ready-made JSON objects (one per observation).
-struct MinecraftReportPayload {
-    std::string session_id;          // random per client run; ties batches together
-    uint64_t sequence{0};            // batch counter within the session (gaps = lost reports)
-    std::string catalog_version;     // signature catalog the verdicts come from
-    std::string confidence;          // low | medium | high
-    bool ban_recommended{false};
-    bool corroborated{false};        // two independent sources agree (e.g. jar on disk + classes in memory)
-    uint32_t coverage_gaps{0};       // places the client could not inspect; > 0 means "not a clean bill"
-    std::vector<std::string> observations_json;
-};
-
-struct MinecraftReportAck {
-    bool ok{false};
-    int http_status{0};
-};
-
 class PanelClient {
 public:
     PanelClient(std::string base_url, std::string secret_key, std::string spki_pin_sha256_hex = "");
@@ -103,12 +74,6 @@ public:
 
     // Answers a challenge; answer_hex = IntegrityChecker::Attest(...)
     bool SendAttestation(const AttestChallenge& challenge, const std::string& answer_hex);
-
-    // Minecraft integration. The identity is added to /alert and /heartbeat bodies once set.
-    void SetMinecraftIdentity(MinecraftIdentity id) { mc_ = std::move(id); }
-    const MinecraftIdentity& GetMinecraftIdentity() const { return mc_; }
-    std::string BuildMinecraftReportBody(const MinecraftReportPayload& p) const;
-    MinecraftReportAck SendMinecraftReport(const MinecraftReportPayload& p);
 
     const std::string& SecretKey() const { return secret_key_; }
     BanCheckResult QueryBanStatus();
@@ -162,7 +127,6 @@ private:
     std::string server_public_key_;
     std::string key_id_{"default-v1"};
     std::string client_build_version_{NOESCAPE_VERSION_STRING};
-    MinecraftIdentity mc_;
     std::string client_ephemeral_priv_hex_;
     std::string client_ephemeral_pub_hex_;
 

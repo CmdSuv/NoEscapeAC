@@ -37,13 +37,7 @@ enum class DetectionType : uint32_t {
     KINEMATICS_SYNTHETIC_INPUT,
     KINEMATICS_TRIGGERBOT,
     KINEMATICS_RECOIL_AUTOMATION,
-    SERVER_ESP_VIOLATION,
-    MINECRAFT_CHEAT_CLIENT,
-    MINECRAFT_SUSPICIOUS_ARTIFACT,
-    MINECRAFT_JVM_ARGUMENT,
-    MINECRAFT_TOOL_PROCESS,
-    MINECRAFT_COVERAGE_GAP,
-    MINECRAFT_FORENSIC_ARTIFACT
+    SERVER_ESP_VIOLATION
 };
 
 enum class DetectionCategory : uint32_t {
@@ -222,12 +216,6 @@ struct DetectionEvent {
             case DetectionType::KINEMATICS_TRIGGERBOT: return "KINEMATICS_TRIGGERBOT";
             case DetectionType::KINEMATICS_RECOIL_AUTOMATION: return "KINEMATICS_RECOIL_AUTOMATION";
             case DetectionType::SERVER_ESP_VIOLATION: return "SERVER_ESP_VIOLATION";
-            case DetectionType::MINECRAFT_CHEAT_CLIENT: return "MINECRAFT_CHEAT_CLIENT";
-            case DetectionType::MINECRAFT_SUSPICIOUS_ARTIFACT: return "MINECRAFT_SUSPICIOUS_ARTIFACT";
-            case DetectionType::MINECRAFT_JVM_ARGUMENT: return "MINECRAFT_JVM_ARGUMENT";
-            case DetectionType::MINECRAFT_TOOL_PROCESS: return "MINECRAFT_TOOL_PROCESS";
-            case DetectionType::MINECRAFT_COVERAGE_GAP: return "MINECRAFT_COVERAGE_GAP";
-            case DetectionType::MINECRAFT_FORENSIC_ARTIFACT: return "MINECRAFT_FORENSIC_ARTIFACT";
             default: return "UNKNOWN";
         }
     }
@@ -248,14 +236,6 @@ struct DetectionEvent {
                 return DetectionCategory::API_HOOK;
             case DetectionType::SUSPICIOUS_PROCESS_DETECTED:
             case DetectionType::FORENSICS_ARTIFACT_DETECTED:
-            case DetectionType::MINECRAFT_TOOL_PROCESS:
-                return DetectionCategory::PROCESS_HANDLE;
-            case DetectionType::MINECRAFT_CHEAT_CLIENT:
-            case DetectionType::MINECRAFT_SUSPICIOUS_ARTIFACT:
-            case DetectionType::MINECRAFT_JVM_ARGUMENT:
-            case DetectionType::MINECRAFT_COVERAGE_GAP:
-                return DetectionCategory::MODULE_PROVENANCE;
-            case DetectionType::MINECRAFT_FORENSIC_ARTIFACT:
                 return DetectionCategory::PROCESS_HANDLE;
             case DetectionType::OVERLAY_HIJACK_DETECTED:
             case DetectionType::RENDERING_HOOK_DETECTED:

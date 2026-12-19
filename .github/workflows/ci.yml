@@ -56,12 +56,3 @@ jobs:
           NOESCAPE_TEST_MODE: "1"
         run: |
           ctest --test-dir build -C Release --output-on-failure
-
-      - name: JVMTI agent smoke test (real JVM)
-        if: runner.os == 'Linux'
-        run: |
-          if [ -f build/libnoescape_jvmti.so ] && command -v javac >/dev/null; then
-            tools/jvmti_smoke.sh build
-          else
-            echo "JDK or agent not available on this runner; skipping"
-          fi
