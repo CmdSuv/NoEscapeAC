@@ -462,15 +462,33 @@ TEST(Hardening, MemoryScannerCacheSnapshot) {
     ASSERT_FALSE(r1.empty());
     ASSERT_FALSE(scanner.IsCacheValid());
 
-    // Populate and query cached snapshot
+    // Populate the snapshot. The guard drops our reference even if an assertion below
+    // throws: a leaked reference keeps the cache valid, and every later audit then scans
+    // this stale snapshot (and misses memory allocated after it).
     scanner.RefreshCache();
+    struct SnapshotRelease {
+        memory::MemoryScanner& scanner;
+        bool held{true};
+        ~SnapshotRelease() { if (held) scanner.ClearCache(); }
+    } release{scanner};
     ASSERT_TRUE(scanner.IsCacheValid());
 
+    // Cached queries are served from the snapshot, so they stay identical while the live
+    // address space changes underneath. (A live query is not compared with the snapshot:
+    // in a real Windows process other threads can map or split regions in between.)
     auto r2 = scanner.QueryMemoryRegions();
-    ASSERT_EQ(r1.size(), r2.size());
-    ASSERT_EQ(r1[0].start, r2[0].start);
+    ASSERT_FALSE(r2.empty());
+    std::vector<char> churn(8u << 20, 1); // large enough to get its own mapping
+    auto r3 = scanner.QueryMemoryRegions();
+    ASSERT_EQ(r2.size(), r3.size());
+    for (size_t i = 0; i < r2.size(); ++i) {
+        ASSERT_EQ(r2[i].start, r3[i].start);
+        ASSERT_EQ(r2[i].end, r3[i].end);
+    }
+    ASSERT_EQ(churn.back(), 1);
 
     // Clear cache
+    release.held = false;
     scanner.ClearCache();
     ASSERT_FALSE(scanner.IsCacheValid());
 }

@@ -16,6 +16,7 @@
 #include <windows.h>
 #endif
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <thread>
@@ -148,11 +149,18 @@ TEST(Regression, PersistentFindingDoesNotSnowballIntoBan) {
 
 TEST(Regression, MemoryCacheIsReferenceCounted) {
     auto& ms = memory::MemoryScanner::Instance();
-    ms.RefreshCache();
-    ms.RefreshCache();
-    ms.ClearCache();
+    // Drops whatever references are still held if an assertion throws, so a failure here
+    // cannot leave a stale snapshot behind for later tests' audits.
+    struct HeldReferences {
+        memory::MemoryScanner& ms;
+        int count{0};
+        ~HeldReferences() { for (; count > 0; --count) ms.ClearCache(); }
+    } held{ms};
+    ms.RefreshCache(); ++held.count;
+    ms.RefreshCache(); ++held.count;
+    ms.ClearCache(); --held.count;
     ASSERT_TRUE(ms.IsCacheValid()); // second concurrent audit still holds its snapshot
-    ms.ClearCache();
+    ms.ClearCache(); --held.count;
     ASSERT_FALSE(ms.IsCacheValid());
 }
 
@@ -787,9 +795,17 @@ TEST(Regression, OverlayTitleSpoofingCaughtByPidVerification) {
 
 TEST(Regression, KernelIntegrityAndExternalHandleAuditCleanOnHealthyHost) {
     auto kernelAnomalies = forensics::ArtifactAnalyzer::Instance().CheckKernelEnvironmentIntegrity();
+    for (const auto& a : kernelAnomalies) {
+        std::printf("\n  kernel anomaly: %s (%s, %s)", a.matched_signature.c_str(), a.path.c_str(),
+                    a.artifact_type.c_str());
+    }
     ASSERT_EQ(kernelAnomalies.size(), 0u);
 
     auto extReaders = forensics::ProcessAnalyzer::Instance().DetectExternalMemoryReaders();
+    for (const auto& r : extReaders) {
+        std::printf("\n  external reader: pid %u %s (%s) access 0x%x", r.pid, r.name.c_str(), r.path.c_str(),
+                    r.granted_access_mask);
+    }
     ASSERT_EQ(extReaders.size(), 0u);
 }
 

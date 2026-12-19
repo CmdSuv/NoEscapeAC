@@ -113,7 +113,9 @@ TEST(Blackbox, FileDumpSaving) {
     auto snap = dumper.CaptureSnapshot("OverlayDetector", "Fake Window Detected", 75, 18);
     auto encrypted = dumper.SerializeAndEncrypt(snap, key);
 
-    std::string testPath = "/tmp/test_blackbox_output.dmp";
+    // "/tmp/..." is a drive-relative path on Windows (e.g. D:\tmp), which usually does not exist.
+    const std::string testPath =
+        (std::filesystem::temp_directory_path() / "noescape_test_blackbox_output.dmp").string();
     ASSERT_TRUE(dumper.SaveDumpToFile(testPath, encrypted));
 
     ASSERT_TRUE(std::filesystem::exists(testPath));
