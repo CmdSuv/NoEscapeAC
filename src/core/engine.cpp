@@ -168,7 +168,7 @@ AntiCheatEngine::~AntiCheatEngine() {
 }
 
 bool AntiCheatEngine::Initialize() {
-    Logger::Instance().Info("Initializing NoEscape Anti-Cheat Engine v7.0 (C++20 Unified Ring-3 Architecture)...");
+    Logger::Instance().Info("Initializing NoEscape Anti-Cheat Engine v8.0 (C++20 Unified Ring-3 Architecture)...");
 
     // Must run before HideCurrentThread(): it opens /proc/self handles that become
     // inaccessible once the process is marked non-dumpable.
