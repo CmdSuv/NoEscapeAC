@@ -1,16 +1,16 @@
-# 🛡️ NoEscape Anti-Cheat Engine (v7.0 / Release 1.6)
+# 🛡️ NoEscape Anti-Cheat Engine (v7.0 / Release 1.7)
 
-[![GitHub Release](https://img.shields.io/badge/Release-NoEscapeAC%201.6-red?style=for-the-badge&logo=github)](https://github.com/CmdSuv/NoEscapeAC/releases/tag/v1.6)
-[![Download Zip](https://img.shields.io/badge/Download-Source%20Code%20(.zip)-darkred?style=for-the-badge&logo=github)](https://github.com/CmdSuv/NoEscapeAC/archive/refs/tags/v1.6.zip)
+[![GitHub Release](https://img.shields.io/badge/Release-NoEscapeAC%201.7-red?style=for-the-badge&logo=github)](https://github.com/CmdSuv/NoEscapeAC/releases/tag/v1.7)
+[![Download Zip](https://img.shields.io/badge/Download-Source%20Code%20(.zip)-darkred?style=for-the-badge&logo=github)](https://github.com/CmdSuv/NoEscapeAC/archive/refs/tags/v1.7.zip)
 [![License: Non-Commercial Share-Alike](https://img.shields.io/badge/License-Non--Commercial%20Share--Alike-blue?style=for-the-badge)](LICENSE)
 
 **NoEscape Anti-Cheat (NoEscapeAC)** is a modern, lightweight, and unified user-mode (Ring-3) anti-cheat and runtime integrity framework engineered in **C++20** for Linux and Windows. Designed to safeguard competitive multiplayer games and custom game launchers without intrusive kernel drivers, NoEscapeAC delivers defense-in-depth security: 20+ GB/s AVX2 SIMD byte pattern scanning, unbacked memory forensics with JVM/JIT HotSpot awareness, automatic inline API unhooking (with Intel CET `endbr64` +4 offset support), PCIe DMA anomaly & hardware controller detection, statistical mouse kinematics (silent-aim / instant-snap heuristics), ESP fake-window overlay interception, runtime rolling-key memory value obfuscation, server-authoritative FOV frustum & occlusion culling, and a standalone crimson security ban enforcement UI.
 
 ---
 
-### 📦 Latest Release: NoEscapeAC 1.6
-> **[Direct Download: NoEscapeAC 1.6 Source Code (.zip)](https://github.com/CmdSuv/NoEscapeAC/archive/refs/tags/v1.6.zip)**  
-> **Release Tag**: `v1.6` | **Changelog & Release Notes**: [View on GitHub Releases](https://github.com/CmdSuv/NoEscapeAC/releases/tag/v1.6)
+### 📦 Latest Release: NoEscapeAC 1.7
+> **[Direct Download: NoEscapeAC 1.7 Source Code (.zip)](https://github.com/CmdSuv/NoEscapeAC/archive/refs/tags/v1.7.zip)**  
+> **Release Tag**: `v1.7` | **Changelog & Release Notes**: [View on GitHub Releases](https://github.com/CmdSuv/NoEscapeAC/releases/tag/v1.7)
 
 ---
 
@@ -116,7 +116,7 @@ cmake --build build -j$(nproc)
 - [PLATFORM_COMPATIBILITY.md](PLATFORM_COMPATIBILITY.md) — Windows x64, Linux x86_64, and Proton/Wine execution parity.
 - [TEST_STRATEGY.md](TEST_STRATEGY.md) — Unit test suite structure (207 tests on Linux, 187 on Windows), mock injection harnesses, and cross-platform runners.
 - [PRIVACY_AND_DATA_POLICY.md](PRIVACY_AND_DATA_POLICY.md) — Zero PII collection policy, one-way HWID hashing, and encrypted blackbox dumps.
-- [CHANGELOG.md](CHANGELOG.md) — Full release history from v1.0 through v1.6.
+- [CHANGELOG.md](CHANGELOG.md) — Full release history from v1.0 through v1.7.
 - [CURRENT_PROJECT_STATE.md](CURRENT_PROJECT_STATE.md) — Active project state, build verification, and deployment handoff.
 - [AUDIT_REPORT.md](AUDIT_REPORT.md) — Comprehensive technical security audit report.
 - [TECH_MODERNIZATION_REPORT.md](TECH_MODERNIZATION_REPORT.md) — Next-Gen SOTA architecture modernization report.
