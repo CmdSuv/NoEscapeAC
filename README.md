@@ -1,4 +1,4 @@
-# 🛡️ NoEscape Anti-Cheat Engine (v7.0 / Release 1.7)
+# 🛡️ NoEscape Anti-Cheat Engine (v8.0 / Release 1.7)
 
 [![GitHub Release](https://img.shields.io/badge/Release-NoEscapeAC%201.7-red?style=for-the-badge&logo=github)](https://github.com/CmdSuv/NoEscapeAC/releases/tag/v1.7)
 [![Download Zip](https://img.shields.io/badge/Download-Source%20Code%20(.zip)-darkred?style=for-the-badge&logo=github)](https://github.com/CmdSuv/NoEscapeAC/archive/refs/tags/v1.7.zip)
@@ -8,9 +8,23 @@
 
 ---
 
-### 📦 Latest Release: NoEscapeAC 1.7
+### 📦 Latest Release: NoEscapeAC 1.7 (Engine v8.0)
 > **[Direct Download: NoEscapeAC 1.7 Source Code (.zip)](https://github.com/CmdSuv/NoEscapeAC/archive/refs/tags/v1.7.zip)**  
-> **Release Tag**: `v1.7` | **Changelog & Release Notes**: [View on GitHub Releases](https://github.com/CmdSuv/NoEscapeAC/releases/tag/v1.7)
+> **Release Tag**: `v1.7` | **Engine Version**: `v8.0.0` | **Changelog & Release Notes**: [View on GitHub Releases](https://github.com/CmdSuv/NoEscapeAC/releases/tag/v1.7)
+
+---
+
+### 🆕 What's New in Engine v8.0 (Release 1.7) vs Release 1.6
+
+| Area | Release 1.6 (`v7.0`) | Release 1.7 (`v8.0`) |
+| :--- | :--- | :--- |
+| **Windows Stability & MSVC CI** | MSVC 2022 build failed (`min`/`max` macro conflict); `InitializeSwapchainFingerprint()` unloaded `dxgi.dll`, causing a crash on the first `Client::Tick()`. | `NOMINMAX` enabled globally; swapchain vtable modules are pinned before release with readability & dedup guards; added symbolized `StackWalk64` crash reporter for Windows tests. |
+| **Memory & Heap False Positives** | Only Linux main `[heap]` was skipped for data signatures; Windows heaps and Linux glibc thread arenas could trigger false `DMA_TOOL` / speedhack hits on chat text or freed residue. | Windows private non-executable heap segments (`HeapWalk`) and Linux glibc thread arenas (`heap_info` via `process_vm_readv`) are filtered for data signatures; `VirtualAlloc` / `mmap` and executable regions remain scanned. |
+| **MinGW PE IAT Integrity** | Legitimate `msvcrt.dll` data imports (`_fmode`, `_commode`, `__initenv`) were flagged as CRITICAL IAT hooks (+95 each), banning clean MinGW builds on first audit. | Genuine data-import IAT slots are verified via `GetProcAddress` inside loaded images (`IsGenuineExportBinding()`); fixed forwarder export-name resolution. |
+| **JIT / JVM & Launcher Support** | Java/LWJGL temp-origin modules and JIT threads triggered provenance false positives; parent launchers could trip `ExternalHandleAudit`. | JIT-aware suppression for `ModuleProvenance` & `ThreadProvenance`, generic signatures scoped to `UNBACKED_ONLY`, parent launcher allowlisting, Wine/Proton & `-agentpath` support, plus Prism Launcher wrapper. |
+| **Standalone Auto-Init Policy** | `LD_PRELOAD` / `DllMain` without `NOESCAPE_PANEL_URL` fell back to the Testing profile (disabling corroboration) and could close the game on a single signal. | Unified `StandaloneAutoInitConfig()` keeps local enforcement while requiring multi-signal corroboration before banning. |
+| **Ban UI & Path Portability** | Hard-coded `/home/COSMOS` paths, closable UI, and Windows backslash paths corrupted by argument sanitizer. | Redesigned locked minimalist crimson ban UI with custom vector logo, module-relative lookup (`BanUiCandidatePaths()`), Wine Unix-path conversion, and safe Windows path normalization. |
+| **Versioning & Test Coverage** | Split version strings (`7.0.0` / `7.0.13` / `7.0.14`); 195 Linux / 178 Windows tests. | Single version source (`include/noescape/core/version.hpp` → `8.0.0`); **207 Linux / 187 Windows** tests passing 100% across GCC, Clang, MSVC 2022, and MinGW-w64 + Wine. |
 
 ---
 
