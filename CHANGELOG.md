@@ -2,7 +2,7 @@
 
 All notable technical changes to the NoEscape Anti-Cheat system are documented in this file.
 
-## [Release 1.7.0] — 2026-12-23 (Stability, False-Positive Elimination & Windows CI Parity Release)
+## [Release 1.7.0 / Engine v8.0.0] — 2026-12-23 (Stability, False-Positive Elimination & Windows CI Parity Release)
 
 ### Fixed
 - **Standalone auto-init enforced on a single signal (`auto_init.cpp`, `auto_init_config.hpp`):** without `NOESCAPE_PANEL_URL`, `LD_PRELOAD` / `DllMain` auto-init used the Testing profile, which disables multi-signal corroboration while enforcing bans and process exit, so one client-side heuristic (e.g. a single `FATAL_BAN` signature match) could close the game. Both platforms now share `StandaloneAutoInitConfig()`, which keeps local enforcement but requires corroboration.
